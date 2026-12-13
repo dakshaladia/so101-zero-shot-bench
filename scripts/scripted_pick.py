@@ -33,11 +33,18 @@ def click_points(jpeg: bytes, n: int) -> list:
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--mock", action="store_true")
+    ap.add_argument("--pos", type=int, default=5, help="placement guide: position number from positions.yaml")
     a = ap.parse_args()
     cfg = load_config()
     robot = MockRobot(cfg) if a.mock else RealRobot(cfg)
     safe = cfg["motion"]["safe_z_cm"]
     try:
+        if not a.mock:
+            from bench.config import load_positions
+            from scripts.place_objects import guide
+            pos = load_positions(cfg)
+            print("Put the object and bowl on their targets, then press Q.")
+            guide(robot, cfg, pos["cube"][a.pos - 1], pos["bowl"], f"position {a.pos}:")
         robot.call("home", {})
         (cx, cy), (bx, by) = click_points(robot.call("get_image", {}).image_jpeg, 2)
         plan = [

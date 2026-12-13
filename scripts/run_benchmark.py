@@ -3,8 +3,8 @@
   python scripts/run_benchmark.py --model claude-opus-5-5           # real arm, 10 trials
   python scripts/run_benchmark.py --model gpt-6.3-astra --mock --trials 1
 
-Before each real trial you place the cube at the listed position; after it, you say
-whether the cube ended up in the bowl (that's the ground truth, not the model's claim).
+Before each real trial a live view shows where to put the object and bowl; after it, you say
+whether the object ended up in the bowl (that's the ground truth, not the model's claim).
 Results are appended to results/<model>.jsonl.
 """
 
@@ -19,6 +19,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from bench.agents import make_agent  # noqa: E402
 from bench.config import ROOT, give_back, load_config, load_positions  # noqa: E402
 from bench.robot_tools import MockRobot, RealRobot  # noqa: E402
+from scripts.place_objects import guide  # noqa: E402
 
 
 def main():
@@ -45,8 +46,9 @@ def main():
             else:
                 robot = real
                 robot.log = []
+                print(f"\nTrial {i+1}/{n}: put the object and bowl on their targets, then press Q")
+                guide(robot, cfg, cube, pos["bowl"], f"trial {i+1}/{n}:")
                 robot.home()
-                input(f"\nTrial {i+1}/{n}: place the pad at image ({cube[0]}, {cube[1]}), edges square to the jaws, then Enter ")
 
             r = agent.run(robot, cfg["run"]["max_steps"])
             if a.mock:
