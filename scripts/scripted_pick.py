@@ -12,8 +12,8 @@ import cv2
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from bench.config import load_config  # noqa: E402
-from bench.robot_tools import MockRobot, RealRobot  # noqa: E402
+from bench.config import ROOT, give_back, load_config  # noqa: E402
+from bench.robot_tools import MockRobot, RealRobot, read_frame  # noqa: E402
 
 
 def click_points(jpeg: bytes, n: int) -> list:
@@ -50,9 +50,17 @@ def main():
             ("open_gripper", {}),
             ("home", {}),
         ]
-        for name, args in plan:
+        snaps = ROOT / "outputs" / "pick_steps"
+        snaps.mkdir(parents=True, exist_ok=True)
+        for f in snaps.glob("*.jpg"):
+            f.unlink()
+        for step, (name, args) in enumerate(plan, 1):
             r = robot.call(name, args)
             print(f"{name:14s} {args} -> {r.text}")
+            if not a.mock:  # wrist-camera photo after each step, to see how a grasp goes
+                out = snaps / f"{step}_{name}.jpg"
+                cv2.imwrite(str(out), read_frame(robot.cam, cfg["camera"], flush=5))
+                give_back(out)
             if r.text.startswith("Error"):
                 break
         if a.mock:
