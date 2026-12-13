@@ -81,6 +81,31 @@ class ToolResult:
     done: bool = False
 
 
+def open_camera(cc: dict) -> cv2.VideoCapture:
+    cam = cv2.VideoCapture(cc["index"])
+    cam.set(cv2.CAP_PROP_FRAME_WIDTH, cc["width"])
+    cam.set(cv2.CAP_PROP_FRAME_HEIGHT, cc["height"])
+    return cam
+
+
+def crop_eye(frame: np.ndarray, cc: dict) -> np.ndarray:
+    """Side-by-side stereo cameras send both eyes in one frame; keep one."""
+    eye = str(cc.get("stereo", "none")).lower()
+    if eye in ("none", "false", ""):
+        return frame
+    half = frame.shape[1] // 2
+    return frame[:, :half] if eye == "left" else frame[:, half:]
+
+
+def read_frame(cam: cv2.VideoCapture, cc: dict, flush: int = 3) -> np.ndarray:
+    for _ in range(flush):  # drop stale buffered frames
+        cam.read()
+    ok, frame = cam.read()
+    if not ok:
+        raise RuntimeError("camera read failed")
+    return crop_eye(frame, cc)
+
+
 def encode_jpeg(frame_bgr: np.ndarray, quality: int = 85) -> bytes:
     ok, buf = cv2.imencode(".jpg", frame_bgr, [cv2.IMWRITE_JPEG_QUALITY, quality])
     assert ok
@@ -143,10 +168,7 @@ class RealRobot(RobotBase):
         self.robot.connect()
         self.kin = RobotKinematics(str(ROOT / rc["urdf_path"]), "gripper_frame_link", ARM_JOINTS)
 
-        cc = cfg["camera"]
-        self.cam = cv2.VideoCapture(cc["index"])
-        self.cam.set(cv2.CAP_PROP_FRAME_WIDTH, cc["width"])
-        self.cam.set(cv2.CAP_PROP_FRAME_HEIGHT, cc["height"])
+        self.cam = open_camera(cfg["camera"])
 
         calib = json.loads(CALIB_PATH.read_text())
         self.H = np.array(calib["homography"])            # normalized image -> robot (x, y) m
@@ -175,12 +197,7 @@ class RealRobot(RobotBase):
 
     # --- tools
     def get_image(self) -> bytes:
-        for _ in range(3):  # drop stale buffered frames
-            self.cam.read()
-        ok, frame = self.cam.read()
-        if not ok:
-            raise RuntimeError("camera read failed")
-        return encode_jpeg(frame)
+        return encode_jpeg(read_frame(self.cam, self.cfg["camera"]))
 
     def move_to(self, x: float, y: float, z_cm: float) -> None:
         z_cm = max(z_cm, self.cfg["motion"]["min_z_cm"])

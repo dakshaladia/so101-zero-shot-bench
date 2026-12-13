@@ -17,7 +17,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from bench.config import ROOT, load_config  # noqa: E402
-from bench.robot_tools import ARM_JOINTS, CALIB_PATH  # noqa: E402
+from bench.robot_tools import ARM_JOINTS, CALIB_PATH, open_camera, read_frame  # noqa: E402
 
 
 def main():
@@ -30,9 +30,7 @@ def main():
     robot.connect()
     robot.bus.disable_torque()
     kin = RobotKinematics(str(ROOT / rc["urdf_path"]), "gripper_frame_link", ARM_JOINTS)
-    cam = cv2.VideoCapture(cc["index"])
-    cam.set(cv2.CAP_PROP_FRAME_WIDTH, cc["width"])
-    cam.set(cv2.CAP_PROP_FRAME_HEIGHT, cc["height"])
+    cam = open_camera(cc)
 
     img_pts, rob_pts, rots = [], [], []
     click = []
@@ -41,8 +39,9 @@ def main():
     print("Move the tip to a point, then press SPACE. Press Q when you have 6+ points.")
 
     while True:
-        ok, frame = cam.read()
-        if not ok:
+        try:
+            frame = read_frame(cam, cc, flush=0)  # same eye crop the models see
+        except RuntimeError:
             continue
         cv2.putText(frame, f"points: {len(img_pts)}  SPACE=capture  Q=finish", (20, 40),
                     cv2.FONT_HERSHEY_SIMPLEX, 1, (0, 255, 0), 2)

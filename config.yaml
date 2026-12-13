@@ -9,8 +9,9 @@ robot:
 
 camera:
   index: 0                           # find with: lerobot-find-cameras opencv
-  width: 1280
+  width: 2560                        # full frame size the camera sends (both eyes for stereo)
   height: 720
+  stereo: left                       # side-by-side stereo: keep "left" or "right" eye; use "none" for a normal camera
 
 motion:
   safe_z_cm: 10.0                    # travel height above the table
