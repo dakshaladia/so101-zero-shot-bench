@@ -8,14 +8,14 @@ robot:
   control_hz: 30
 
 camera:
-  type: realsense                    # realsense or opencv
-  # --- realsense (color stream only; depth not used)
-  serial_number_or_name: "SET_ME"    # find with: lerobot-find-cameras realsense
-  width: 1280
-  height: 720
-  fps: 30
+  type: opencv                       # realsense or opencv
+  width: 1920
+  height: 1080
   # --- opencv webcam settings (used when type: opencv)
-  index: 0                           # find with: lerobot-find-cameras opencv
+  index: 2                           # find with: lerobot-find-cameras opencv (numbers can change when devices are replugged)
+  # --- realsense (color stream only; depth not used; needs sudo on macOS)
+  serial_number_or_name: "SET_ME"    # find with: sudo lerobot-find-cameras realsense
+  fps: 30
   stereo: none                       # side-by-side stereo: "left" or "right" eye; "none" for a normal camera
 
 motion:
