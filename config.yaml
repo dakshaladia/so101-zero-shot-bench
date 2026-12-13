@@ -38,9 +38,10 @@ models:
   gpt-6.3-astra:
     provider: openai
     model_id: gpt-6.3-astra
-  gemini-4-neon:
-    provider: gemini
-    model_id: gemini-4-neon          # VERIFY at ai.google.dev/gemini-api/docs/models
+  # Skipped for now. To add back: uncomment and verify the ID at ai.google.dev/gemini-api/docs/models
+  # gemini-4-neon:
+  #   provider: gemini
+  #   model_id: gemini-4-neon
   gemini-robotics-er-2:
     provider: gemini
     model_id: gemini-robotics-er-2-preview

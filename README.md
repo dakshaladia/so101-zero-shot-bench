@@ -12,7 +12,7 @@ Each model sees the top-down camera and controls the arm only through the same 6
 |---|---|---|
 | Claude Opus 5.5 | Anthropic | `claude-opus-5-5` |
 | GPT-6.3 Astra | OpenAI | `gpt-6.3-astra` |
-| Gemini 4 Neon | Google | `gemini-4-neon` (verify) |
+| Gemini 4 Neon (skipped for now) | Google | `gemini-4-neon` (verify) |
 | Gemini Robotics ER 2 | Google | `gemini-robotics-er-2-preview` |
 | Qwen4-35B-A3B | Alibaba | `qwen4-35b-a3b` |
 
