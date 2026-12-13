@@ -26,6 +26,29 @@ IK_SEED = np.array([0.0, -30.0, 30.0, 90.0, 0.0])  # mid-range pose, gripper poi
 ARM_SHAPES = [(-30.0, 30.0, 90.0), (0.0, 0.0, 90.0), (-60.0, 60.0, 60.0), (20.0, -20.0, 90.0)]  # lift, elbow, wrist
 
 
+GRIPPER_DEG_PER_UNIT = 1.296  # 0-100 gripper scale spans ~130 deg of jaw rotation (motor calibration range)
+
+
+def jaw_center_offset(kin, open_value: float) -> np.ndarray:
+    """Where the middle of the open jaws is, relative to the fixed jaw tip, in the gripper frame (m).
+
+    The tip frame (and calibration) is the fixed jaw tip. The moving jaw swings out to one
+    side, so to put an object between the jaws, aim this far from the object's center.
+    """
+    rb = kin.robot
+    rb.set_joint("gripper", 0.0)
+    rb.update_kinematics()
+    Tj0, Tf = rb.get_T_world_frame("moving_jaw_so101_v1_link"), rb.get_T_world_frame("gripper_frame_link")
+    tip_in_jaw = np.linalg.inv(Tj0) @ np.r_[Tf[:3, 3], 1]  # closed: the jaw tips meet at the tip frame
+    rb.set_joint("gripper", np.radians(open_value * GRIPPER_DEG_PER_UNIT))
+    rb.update_kinematics()
+    tip_open = (rb.get_T_world_frame("moving_jaw_so101_v1_link") @ tip_in_jaw)[:3]
+    rb.set_joint("gripper", 0.0)
+    rb.update_kinematics()
+    d_local = Tf[:3, :3].T @ (tip_open - Tf[:3, 3])
+    return np.array([d_local[0] / 2, d_local[1] / 2, 0.0])  # sideways only
+
+
 def solve_ik(kin, T: np.ndarray, current: np.ndarray, tol: float = 0.002) -> tuple[np.ndarray, float]:
     """Joint angles (deg) that put the gripper tip at T. Returns (q, position error in m).
 
@@ -286,6 +309,7 @@ class RealRobot(RobotBase):
         self.look = calib.get("look_joints")              # wrist camera: pose for every photo
         self.at_look = False
         self.holding = False                              # gripper closed: carry gently
+        self.jaw_offset = jaw_center_offset(self.kin, cfg["motion"]["gripper_open"])
 
     # --- low level
     def joints(self) -> dict:
@@ -332,6 +356,9 @@ class RealRobot(RobotBase):
     def move_to(self, x: float, y: float, z_cm: float) -> None:
         z_cm = max(z_cm, self.cfg["motion"]["min_z_cm"])
         rx, ry = self.pixel_to_robot(x, y)
+        # aim so the point lands in the middle of the open jaws, not under the fixed jaw
+        off = self.grasp_R @ self.jaw_offset
+        rx, ry = rx - off[0], ry - off[1]
         T = np.eye(4)
         T[:3, :3] = self.grasp_R
         T[:3, 3] = [rx, ry, self.table_z_at(rx, ry) + z_cm / 100]

@@ -22,7 +22,7 @@ camera:
 motion:
   safe_z_cm: 10.0                    # travel height above the table
   min_z_cm: 0.5                      # never go lower than this
-  gripper_open: 100.0                # 0-100 range; fully open to fit the 7.5 cm pad
+  gripper_open: 35.0                 # 0-100 range; 35 = ~6 cm gap, jaw tips level (wider swings the jaw up)
   gripper_closed: 2.0
   home_joints_deg:                   # raised pose near the base: tip ~10 cm up, ~19 cm forward
     shoulder_pan: 0.0                # rotate this (e.g. 90) if the arm blocks the camera's view
