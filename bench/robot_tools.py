@@ -408,12 +408,14 @@ class MockRobot(RobotBase):
 
     def get_image(self) -> bytes:
         w, h = 1280, 720
-        img = np.full((h, w, 3), 200, np.uint8)
+        img = np.full((h, w, 3), (120, 170, 210), np.uint8)  # wood-coloured table
         px = lambda p: (int(p[0] / 1000 * w), int(p[1] / 1000 * h))
-        cv2.circle(img, px(self.bowl), 70, (120, 120, 120), -1)
-        cv2.circle(img, px(self.bowl), 55, (90, 90, 90), -1)
-        c = px(self.cube)
-        cv2.rectangle(img, (c[0] - 18, c[1] - 18), (c[0] + 18, c[1] + 18), (30, 30, 220), -1)
+        cv2.circle(img, px(self.bowl), 110, (150, 150, 150), -1)  # steel bowl
+        cv2.circle(img, px(self.bowl), 80, (200, 200, 200), -1)
+        c = px(self.cube)  # silver cylinder seen from above: disc with a rim and a highlight
+        cv2.circle(img, c, 32, (170, 170, 170), -1)
+        cv2.circle(img, c, 26, (225, 225, 225), -1)
+        cv2.circle(img, (c[0] - 8, c[1] - 8), 6, (255, 255, 255), -1)
         t = px(self.tip)
         cv2.circle(img, t, 10, (20, 20, 20), 2)
         return encode_jpeg(img)
@@ -436,7 +438,7 @@ class MockRobot(RobotBase):
         self.move_to(500, 100, 10)
 
     def cube_in_bowl(self) -> bool:
-        return (not self.holding) and np.hypot(self.cube[0] - self.bowl[0], self.cube[1] - self.bowl[1]) < 60
+        return bool((not self.holding) and np.hypot(self.cube[0] - self.bowl[0], self.cube[1] - self.bowl[1]) < 60)
 
     def close(self):
         pass

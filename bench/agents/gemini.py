@@ -12,7 +12,7 @@ from . import SYSTEM_PROMPT, TASK, AgentResult
 class GeminiAgent:
     def __init__(self, model_cfg: dict):
         self.model = model_cfg["model_id"]
-        self.client = genai.Client()  # reads GEMINI_API_KEY
+        self.client = genai.Client(http_options={"api_version": "v1beta"})  # reads GEMINI_API_KEY; preview models are v1beta only
         decls = [types.FunctionDeclaration(
             name=t["name"], description=t["description"],
             parameters_json_schema={k: v for k, v in t["parameters"].items() if k != "additionalProperties"},
