@@ -77,6 +77,8 @@ def main():
     runs = [int(p) for p in a.pos.split(",")]
     out = ROOT / "results" / "scripted_pick.jsonl"
     wins = 0
+    from bench.recorder import Recorder
+    rec = Recorder(None if a.mock else cfg.get("record"))
     try:
         for k, pi in enumerate(runs, 1):
             print(f"\nRun {k}/{len(runs)} (position {pi})")
@@ -84,20 +86,24 @@ def main():
                 from scripts.place_objects import guide
                 print("Put the object and bowl on their targets, then press Q.")
                 guide(robot, cfg, pos["cube"][pi - 1], pos["bowl"], f"run {k}/{len(runs)}, position {pi}:")
+            rec.start(f"scripted_pos{pi}_run{k}")
             clicks, err = run_once(robot, cfg, a, ROOT / "outputs" / "pick_steps" / f"run{k}")
+            rec.stop()
             if a.mock:
                 ok = robot.cube_in_bowl()
             else:
                 ok = input("Is the object in the bowl? [y/n] ").strip().lower().startswith("y")
             wins += ok
             row = {"run": k, "position": pi, "clicks": clicks, "drop_cm": a.drop_cm, "success": ok,
-                   "error": err, "time": time.strftime("%Y-%m-%d %H:%M:%S")}
+                   "error": err, "video": str(rec.path) if rec.cap else None,
+                   "time": time.strftime("%Y-%m-%d %H:%M:%S")}
             if not a.mock:
                 with open(out, "a") as f:
                     f.write(json.dumps(row) + "\n")
                 give_back(out)
             print(f"  -> {'success' if ok else 'miss'}   ({wins}/{k} so far)")
     finally:
+        rec.close()
         robot.close()
     print(f"\nScripted pick: {wins}/{len(runs)} in the bowl. Photos: outputs/pick_steps/run<N>/")
 

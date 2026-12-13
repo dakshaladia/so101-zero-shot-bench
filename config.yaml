@@ -10,13 +10,19 @@ robot:
 camera:
   type: opencv                       # opencv (USB webcam) or realsense
   mount: wrist                       # wrist: photos from a fixed look pose (set in calibration); fixed: camera on a stand
-  index: 0                           # wrist cam ("icspring camera"); find with: python scripts/probe_cameras.py
+  index: 1                           # wrist cam ("icspring camera"); find with: python scripts/probe_cameras.py
                                      # (numbers can change when cameras are plugged in or out)
   width: 1280
   height: 720
   stereo: none                       # side-by-side stereo: "left" or "right" eye; "none" for a normal camera
   # --- realsense only (needs sudo on macOS; on USB 2 use 640x480 @ 15 fps)
   serial_number_or_name: "042222070982"
+  fps: 15
+
+record:                              # extra webcam that films every run -> outputs/videos/
+  index: 0                           # RealSense RGB as a plain webcam, side view (probe_cameras.py); null = off
+  width: 640                         # the RealSense on USB 2 gives 640x480
+  height: 480
   fps: 15
 
 motion:

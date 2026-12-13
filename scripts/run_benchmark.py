@@ -39,6 +39,8 @@ def main():
     out = ROOT / "results" / f"{a.model}{'-mock' if a.mock else ''}.jsonl"
     out.parent.mkdir(exist_ok=True)
     real = None if a.mock else RealRobot(cfg)
+    from bench.recorder import Recorder
+    rec = Recorder(None if a.mock else cfg.get("record"))
     try:
         for i, cube in enumerate(pos["cube"][:n]):
             if a.mock:
@@ -50,7 +52,9 @@ def main():
                 guide(robot, cfg, cube, pos["bowl"], f"trial {i+1}/{n}:")
                 robot.home()
 
+            rec.start(f"{a.model}_trial{i+1}")
             r = agent.run(robot, cfg["run"]["max_steps"])
+            rec.stop()
             if a.mock:
                 success = robot.cube_in_bowl()
             else:
@@ -62,7 +66,8 @@ def main():
                 "reported_success": r.reported_success, "tool_calls": r.steps,
                 "seconds": round(r.seconds, 1), "input_tokens": r.input_tokens,
                 "output_tokens": r.output_tokens, "error": r.error,
-                "tool_log": robot.log, "time": time.strftime("%Y-%m-%d %H:%M:%S"),
+                "tool_log": robot.log, "video": str(rec.path) if rec.cap else None,
+                "time": time.strftime("%Y-%m-%d %H:%M:%S"),
             }
             with open(out, "a") as f:
                 f.write(json.dumps(row) + "\n")
@@ -70,6 +75,7 @@ def main():
             print(f"trial {i+1}: success={success} calls={r.steps} {r.seconds:.0f}s"
                   f"{' error=' + r.error if r.error else ''}")
     finally:
+        rec.close()
         if real:
             real.close()
     print(f"saved {out}")

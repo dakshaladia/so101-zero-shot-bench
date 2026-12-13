@@ -143,6 +143,14 @@ class OpenCVCam:
         self.cap = cv2.VideoCapture(cc["index"])
         self.cap.set(cv2.CAP_PROP_FRAME_WIDTH, cc["width"])
         self.cap.set(cv2.CAP_PROP_FRAME_HEIGHT, cc["height"])
+        ok, frame = self.cap.read()
+        if not ok:
+            raise RuntimeError(f"camera index {cc['index']} gives no image; check camera.index (scripts/probe_cameras.py)")
+        if frame.shape[1] != cc["width"] or frame.shape[0] != cc["height"]:
+            raise RuntimeError(
+                f"camera index {cc['index']} gives {frame.shape[1]}x{frame.shape[0]}, expected "
+                f"{cc['width']}x{cc['height']}: probably the wrong camera (indexes shift when cameras are "
+                "plugged in). Find the right one with scripts/probe_cameras.py and set camera.index.")
 
     def read(self, flush: int = 3) -> np.ndarray:
         for _ in range(flush):  # drop stale buffered frames
