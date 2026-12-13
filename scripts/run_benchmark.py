@@ -17,7 +17,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from bench.agents import make_agent  # noqa: E402
-from bench.config import ROOT, load_config, load_positions  # noqa: E402
+from bench.config import ROOT, give_back, load_config, load_positions  # noqa: E402
 from bench.robot_tools import MockRobot, RealRobot  # noqa: E402
 
 
@@ -64,6 +64,7 @@ def main():
             }
             with open(out, "a") as f:
                 f.write(json.dumps(row) + "\n")
+            give_back(out)
             print(f"trial {i+1}: success={success} calls={r.steps} {r.seconds:.0f}s"
                   f"{' error=' + r.error if r.error else ''}")
     finally:

@@ -103,26 +103,32 @@ class OpenCVCam:
 
 
 class RealSenseCam:
-    """Intel RealSense color stream, through LeRobot's driver. Depth is not used."""
+    """Intel RealSense color stream via pyrealsense2 directly. Depth is not used.
+
+    LeRobot's RealSense driver crashes on macOS, so this uses the plain pipeline.
+    On macOS it needs sudo, and nothing else may be using the camera.
+    """
 
     def __init__(self, cc: dict):
-        from lerobot.cameras.configs import ColorMode
-        from lerobot.cameras.realsense import RealSenseCamera, RealSenseCameraConfig
+        import pyrealsense2 as rs
 
-        self.cam = RealSenseCamera(RealSenseCameraConfig(
-            serial_number_or_name=str(cc["serial_number_or_name"]),
-            fps=cc["fps"], width=cc["width"], height=cc["height"],
-            color_mode=ColorMode.BGR,  # OpenCV order, same as the webcam path
-        ))
-        self.cam.connect()
+        self.pipe, cfg = rs.pipeline(), rs.config()
+        cfg.enable_device(str(cc["serial_number_or_name"]))
+        cfg.enable_stream(rs.stream.color, cc["width"], cc["height"], rs.format.bgr8, cc["fps"])
+        self.pipe.start(cfg)
+        for _ in range(30):  # let auto-exposure settle
+            self.pipe.wait_for_frames(5000)
 
     def read(self, flush: int = 2) -> np.ndarray:
         for _ in range(flush):  # make sure the frame is fresh
-            self.cam.read()
-        return self.cam.read()
+            self.pipe.wait_for_frames(5000)
+        frame = self.pipe.wait_for_frames(5000).get_color_frame()
+        if not frame:
+            raise RuntimeError("RealSense returned no color frame")
+        return np.asanyarray(frame.get_data()).copy()
 
     def release(self) -> None:
-        self.cam.disconnect()
+        self.pipe.stop()
 
 
 def open_camera(cc: dict):

@@ -8,14 +8,14 @@ robot:
   control_hz: 30
 
 camera:
-  type: opencv                       # realsense or opencv
-  width: 1920
-  height: 1080
-  # --- opencv webcam settings (used when type: opencv)
-  index: 2                           # find with: lerobot-find-cameras opencv (numbers can change when devices are replugged)
+  type: realsense                    # realsense or opencv
+  width: 640                         # on USB 2 the D435 color stream tops out around 640x480 @ 15 fps
+  height: 480
   # --- realsense (color stream only; depth not used; needs sudo on macOS)
-  serial_number_or_name: "042222070982"  # your D435 (from: sudo lerobot-find-cameras realsense)
-  fps: 30
+  serial_number_or_name: "042222070982"  # your D435
+  fps: 15
+  # --- opencv webcam settings (used when type: opencv; iPhone was index 2 at 1920x1080)
+  index: 2                           # find with: lerobot-find-cameras opencv (numbers can change when devices are replugged)
   stereo: none                       # side-by-side stereo: "left" or "right" eye; "none" for a normal camera
 
 motion:

@@ -40,6 +40,12 @@ SO-101 URDF: copy `Simulation/SO101/` (`so101_new_calib.urdf` and its `assets/` 
 
 API keys: set `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `GEMINI_API_KEY` and `FIREWORKS_API_KEY` in your shell (see `.env.example`).
 
+**RealSense on macOS** (`camera.type: realsense`): the camera needs root, so run any script that uses it as
+`sudo -E ~/conda/envs/lerobot/bin/python scripts/<script>.py`. `-E` keeps your API keys; files the
+scripts write are handed back to your user. Close other camera apps first. If it fails with
+"failed to set power state", unplug the camera, plug it into a different USB port, and try again.
+Check the camera alone with `scripts/test_realsense.py`.
+
 ## Steps
 
 | # | Command | Done when |

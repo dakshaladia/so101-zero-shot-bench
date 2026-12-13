@@ -13,6 +13,9 @@ import cv2
 import numpy as np
 import pyrealsense2 as rs
 
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+from bench.config import give_back  # noqa: E402
+
 w, h, fps = (int(a) for a in sys.argv[1:4]) if len(sys.argv) >= 4 else (640, 480, 15)
 
 print("1. looking for devices...", flush=True)
@@ -38,6 +41,7 @@ try:
     out = Path(__file__).resolve().parent.parent / "outputs" / "realsense_test.jpg"
     out.parent.mkdir(exist_ok=True)
     cv2.imwrite(str(out), img)
+    give_back(out)
     print(f"OK: got a {img.shape[1]}x{img.shape[0]} color frame -> {out}")
 finally:
     pipe.stop()

@@ -16,7 +16,7 @@ import cv2
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from bench.config import ROOT, load_config  # noqa: E402
+from bench.config import ROOT, give_back, load_config  # noqa: E402
 from bench.robot_tools import ARM_JOINTS, CALIB_PATH, open_camera, read_frame  # noqa: E402
 
 
@@ -88,6 +88,7 @@ def main():
         "grasp_rotation": np.mean(rots, axis=0).tolist(),  # average of the pointing-down poses
         "points": {"image": img_pts, "robot": rob_pts},
     }, indent=2))
+    give_back(CALIB_PATH)
     print(f"Saved {CALIB_PATH}")
 
 
