@@ -14,7 +14,7 @@ Each model sees the top-down camera and controls the arm only through the same 6
 | GPT-6.3 Astra | OpenAI | `gpt-6.3-astra` |
 | Gemini 4 Neon (skipped for now) | Google | `gemini-4-neon` (verify) |
 | Gemini Robotics ER 2 | Google | `gemini-robotics-er-2-preview` |
-| Qwen4-35B-A3B | Alibaba | `qwen4-35b-a3b` |
+| Qwen4-35B-A3B | Alibaba (via Fireworks) | `accounts/fireworks/models/qwen4-35b-a3b` |
 
 ## Tools (identical for every model)
 
@@ -38,7 +38,7 @@ pip install -r requirements.txt
 SO-101 URDF: copy `Simulation/SO101/` (`so101_new_calib.urdf` and its `assets/` folder) from the
 [SO-ARM100 repo](https://github.com/TheRobotStudio/SO-ARM100) into `assets/so101/`.
 
-API keys: set `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `GEMINI_API_KEY` and `DASHSCOPE_API_KEY` in your shell (see `.env.example`).
+API keys: set `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `GEMINI_API_KEY` and `FIREWORKS_API_KEY` in your shell (see `.env.example`).
 
 ## Steps
 
