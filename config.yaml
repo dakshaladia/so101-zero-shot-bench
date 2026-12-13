@@ -17,11 +17,11 @@ motion:
   min_z_cm: 0.5                      # never go lower than this
   gripper_open: 60.0                 # 0-100 range
   gripper_closed: 2.0
-  home_joints_deg:                   # a safe pose that keeps the arm out of the camera view
-    shoulder_pan: 0.0
-    shoulder_lift: -100.0
-    elbow_flex: 95.0
-    wrist_flex: 60.0
+  home_joints_deg:                   # raised pose near the base: tip ~10 cm up, ~19 cm forward
+    shoulder_pan: 0.0                # rotate this (e.g. 90) if the arm blocks the camera's view
+    shoulder_lift: -70.0
+    elbow_flex: 50.0
+    wrist_flex: 70.0
     wrist_roll: 0.0
 
 run:

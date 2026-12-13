@@ -18,6 +18,7 @@ from .config import ROOT
 
 CALIB_PATH = ROOT / "calibration" / "camera_to_robot.json"
 ARM_JOINTS = ["shoulder_pan", "shoulder_lift", "elbow_flex", "wrist_flex", "wrist_roll"]
+IK_SEED = np.array([0.0, -30.0, 30.0, 90.0, 0.0])  # mid-range pose, gripper pointing down
 
 # ---------------------------------------------------------------- tool schemas
 # Plain JSON Schema. Each agent adapter wraps these in its provider's format.
@@ -189,10 +190,16 @@ class RealRobot(RobotBase):
         T[:3, 3] = [rx, ry, self.table_z + z_cm / 100]
 
         cur = self.joints()
-        q = np.array([cur[j] for j in ARM_JOINTS])
-        for _ in range(60):  # the placo solver takes one step per call
-            q = self.kin.inverse_kinematics(q, T, position_weight=1.0, orientation_weight=0.05)
-        err = np.linalg.norm(self.kin.forward_kinematics(q)[:3, 3] - T[:3, 3])
+        # Try from the current pose first; fall back to a mid-range pose
+        # (the solver can get stuck when starting at joint limits, e.g. folded rest pose).
+        for seed in (np.array([cur[j] for j in ARM_JOINTS]), IK_SEED):
+            q = seed.copy()
+            for _ in range(100):  # the placo solver takes one step per call
+                # low orientation weight: exact position, gripper roughly pointing down
+                q = self.kin.inverse_kinematics(q, T, position_weight=1.0, orientation_weight=0.002)
+            err = np.linalg.norm(self.kin.forward_kinematics(q)[:3, 3] - T[:3, 3])
+            if err <= 0.01:
+                break
         if err > 0.01:
             raise RuntimeError(f"point is out of reach (IK error {err*100:.1f} cm)")
         self._send_smooth(dict(zip(ARM_JOINTS, q.tolist())))
