@@ -46,11 +46,12 @@ API keys: set `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `GEMINI_API_KEY` and `FIREW
 |---|---|---|
 | 1 | `lerobot-calibrate --robot.type=so101_follower --robot.port=... --robot.id=my_follower` | Motors calibrated |
 | 2 | Edit `config.yaml` (port, id, camera index, home pose) | — |
-| 3 | `python scripts/calibrate_camera.py` | Reprojection error < 1 cm |
-| 4 | `python scripts/scripted_pick.py` | 9 of 10 hand-clicked picks succeed |
-| 5 | `python scripts/run_benchmark.py --model claude-opus-5-5 --mock --trials 1` | Agent loop works on the fake scene |
-| 6 | `python scripts/run_benchmark.py --model <name>` for each model | 10 real trials logged |
-| 7 | `python scripts/summarize.py` | Results table |
+| 3 | `python scripts/preview_camera.py` | Work area, bowl and arm reach all in view |
+| 4 | `python scripts/calibrate_camera.py` | Reprojection error < 1 cm |
+| 5 | `python scripts/scripted_pick.py` | 9 of 10 hand-clicked picks succeed |
+| 6 | `python scripts/run_benchmark.py --model claude-opus-5-5 --mock --trials 1` | Agent loop works on the fake scene |
+| 7 | `python scripts/run_benchmark.py --model <name>` for each model | 10 real trials logged |
+| 8 | `python scripts/summarize.py` | Results table |
 
 ## Fair comparison rules
 
