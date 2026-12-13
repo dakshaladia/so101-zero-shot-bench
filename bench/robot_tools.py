@@ -23,6 +23,30 @@ from .config import ROOT
 CALIB_PATH = ROOT / "calibration" / "camera_to_robot.json"
 ARM_JOINTS = ["shoulder_pan", "shoulder_lift", "elbow_flex", "wrist_flex", "wrist_roll"]
 IK_SEED = np.array([0.0, -30.0, 30.0, 90.0, 0.0])  # mid-range pose, gripper pointing down
+ARM_SHAPES = [(-30.0, 30.0, 90.0), (0.0, 0.0, 90.0), (-60.0, 60.0, 60.0), (20.0, -20.0, 90.0)]  # lift, elbow, wrist
+
+
+def solve_ik(kin, T: np.ndarray, current: np.ndarray, tol: float = 0.002) -> tuple[np.ndarray, float]:
+    """Joint angles (deg) that put the gripper tip at T. Returns (q, position error in m).
+
+    The placo solver takes one step per call and can get stuck in a bad local
+    minimum, so try several starting poses: the current one, then poses with the
+    base turned toward the target, and keep the best.
+    """
+    pan = np.degrees(np.arctan2(T[1, 3], T[0, 3]))
+    seeds = [current, IK_SEED] + [np.array([s * pan, *shape, 0.0]) for s in (1, -1) for shape in ARM_SHAPES]
+    best_q, best_err = current, np.inf
+    for seed in seeds:
+        q = seed.astype(float).copy()
+        for _ in range(100):
+            # low orientation weight: exact position, gripper roughly pointing down
+            q = kin.inverse_kinematics(q, T, position_weight=1.0, orientation_weight=0.002)
+        err = float(np.linalg.norm(kin.forward_kinematics(q)[:3, 3] - T[:3, 3]))
+        if err < best_err:
+            best_q, best_err = q, err
+        if err <= tol:
+            break
+    return best_q, best_err
 
 # ---------------------------------------------------------------- tool schemas
 # Plain JSON Schema. Each agent adapter wraps these in its provider's format.
@@ -257,6 +281,7 @@ class RealRobot(RobotBase):
         calib = json.loads(CALIB_PATH.read_text())
         self.H = np.array(calib["homography"])            # normalized image -> robot (x, y) m
         self.table_z = calib["table_z_m"]                 # gripper tip z when touching table
+        self.table_plane = calib.get("table_plane")       # [a, b, c]: table z = a*x + b*y + c (handles tilt)
         self.grasp_R = np.array(calib["grasp_rotation"])  # gripper orientation when pointing down
         self.look = calib.get("look_joints")              # wrist camera: pose for every photo
         self.at_look = False
@@ -281,6 +306,12 @@ class RealRobot(RobotBase):
         p = self.H @ np.array([x, y, 1.0])
         return p[0] / p[2], p[1] / p[2]
 
+    def table_z_at(self, x: float, y: float) -> float:
+        if self.table_plane:
+            a, b, c = self.table_plane
+            return a * x + b * y + c
+        return self.table_z
+
     # --- tools
     def get_image(self) -> bytes:
         if self.look and not self.at_look:
@@ -294,19 +325,10 @@ class RealRobot(RobotBase):
         rx, ry = self.pixel_to_robot(x, y)
         T = np.eye(4)
         T[:3, :3] = self.grasp_R
-        T[:3, 3] = [rx, ry, self.table_z + z_cm / 100]
+        T[:3, 3] = [rx, ry, self.table_z_at(rx, ry) + z_cm / 100]
 
         cur = self.joints()
-        # Try from the current pose first; fall back to a mid-range pose
-        # (the solver can get stuck when starting at joint limits, e.g. folded rest pose).
-        for seed in (np.array([cur[j] for j in ARM_JOINTS]), IK_SEED):
-            q = seed.copy()
-            for _ in range(100):  # the placo solver takes one step per call
-                # low orientation weight: exact position, gripper roughly pointing down
-                q = self.kin.inverse_kinematics(q, T, position_weight=1.0, orientation_weight=0.002)
-            err = np.linalg.norm(self.kin.forward_kinematics(q)[:3, 3] - T[:3, 3])
-            if err <= 0.01:
-                break
+        q, err = solve_ik(self.kin, T, np.array([cur[j] for j in ARM_JOINTS]))
         if err > 0.01:
             raise RuntimeError(f"point is out of reach (IK error {err*100:.1f} cm)")
         self._send_smooth(dict(zip(ARM_JOINTS, q.tolist())))

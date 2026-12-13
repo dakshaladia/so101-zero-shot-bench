@@ -18,6 +18,7 @@ Saves calibration/camera_to_robot.json (homography, table height, grasp orientat
 """
 
 import json
+import select
 import sys
 import time
 from pathlib import Path
@@ -44,6 +45,17 @@ def draw_markers(img, pts, current=None):
         cv2.putText(img, str(i + 1), (u + 12, v - 12), cv2.FONT_HERSHEY_SIMPLEX, 0.7, c, 2)
 
 
+def key(wait_ms=30):
+    """A key pressed in the "cam" window, or a line typed in the terminal (first letter; Enter alone = ENTER)."""
+    k = cv2.waitKey(wait_ms) & 0xFF
+    if k != 255:
+        return k
+    if select.select([sys.stdin], [], [], 0)[0]:
+        line = sys.stdin.readline().strip().lower()
+        return 13 if line == "" else ord(" ") if line in ("space", "s ") else ord(line[0])
+    return 255
+
+
 def hold_pose(robot):
     """Turn torque on without a jump: first set the goal to where the arm already is."""
     obs = robot.get_observation()
@@ -63,6 +75,9 @@ def main():
     kin = RobotKinematics(str(ROOT / rc["urdf_path"]), "gripper_frame_link", ARM_JOINTS)
     cam = open_camera(cc)
     cv2.namedWindow(WIN)
+    cv2.setWindowProperty(WIN, cv2.WND_PROP_TOPMOST, 1)
+    print("Keys work in the 'cam' window, or type them in this terminal and press Enter"
+          " (Enter alone = ENTER, 'space' = SPACE).")
     clicks = []
     cv2.setMouseCallback(WIN, lambda e, x, y, *_: clicks.append((x, y)) if e == cv2.EVENT_LBUTTONDOWN else None)
     img_pts, rob_pts, rots = [], [], []
@@ -70,13 +85,13 @@ def main():
     try:
         # 1. look pose
         robot.bus.disable_torque()
-        print("Step 1: motors are OFF. Hold the arm so the camera looks straight down at all markers, press L."
+        print("Step 1: motors are OFF. Hold the arm so the camera looks straight down at all markers, then type l + Enter."
               if wrist else "Step 1: move the arm out of the camera view, then press L.")
         while True:
             frame = read_frame(cam, cc, flush=0)
             label(frame, "1: aim straight down at all markers, L" if wrist else "1: arm out of view, L")
             cv2.imshow(WIN, frame)
-            if cv2.waitKey(30) & 0xFF == ord("l"):
+            if key() == ord("l"):
                 break
         obs = robot.get_observation()
         look = {j: float(obs[f"{j}.pos"]) for j in ARM_JOINTS}
@@ -87,16 +102,21 @@ def main():
         time.sleep(1.0)
         photo = read_frame(cam, cc, flush=5)
         h, w = photo.shape[:2]
+        out = ROOT / "outputs" / "calib_look_photo.jpg"
+        out.parent.mkdir(exist_ok=True)
+        cv2.imwrite(str(out), photo)
+        give_back(out)
+        print(f"  photo saved to {out}")
 
         # 3. click the markers
-        print("Step 3: click each marker in the photo, then press ENTER.")
+        print("Step 3: click each marker in the 'cam' window, then press Enter (u = undo).")
         clicks.clear()
         while True:
             img = photo.copy()
             draw_markers(img, clicks)
             label(img, f"3: click markers ({len(clicks)}), ENTER=done, U=undo")
             cv2.imshow(WIN, img)
-            k = cv2.waitKey(30) & 0xFF
+            k = key()
             if k == ord("u") and clicks:
                 clicks.pop()
             if k in (13, 10) and len(clicks) >= 4:
@@ -105,15 +125,15 @@ def main():
 
         # 4. touch each marker with the tip
         robot.bus.disable_torque()
-        print("Step 4: motors OFF, hold the arm. Touch each green marker with the tip, press SPACE.")
+        print("Step 4: motors OFF, hold the arm. Touch each green marker with the tip, then press Enter (s = skip).")
         for i, (u, v) in enumerate(pix):
             while True:
                 img = photo.copy()
                 draw_markers(img, pix, current=i)
-                label(img, f"4: touch marker {i + 1}/{len(pix)}, SPACE (S=skip)")
+                label(img, f"4: touch marker {i + 1}/{len(pix)}, SPACE or ENTER (S=skip)")
                 cv2.imshow(WIN, img)
-                k = cv2.waitKey(30) & 0xFF
-                if k in (ord(" "), ord("s")):
+                k = key()
+                if k in (ord(" "), 13, ord("s")):
                     break
             if k == ord("s"):
                 continue
@@ -122,7 +142,7 @@ def main():
             img_pts.append([u / w * 1000, v / h * 1000])
             rob_pts.append(T[:3, 3].tolist())
             rots.append(T[:3, :3])
-            print(f"  marker {i + 1}: robot=({T[0,3]:.3f}, {T[1,3]:.3f}, {T[2,3]:.3f}) m")
+            print(f"  marker {i + 1} of {len(pix)}: robot=({T[0,3]:.3f}, {T[1,3]:.3f}, {T[2,3]:.3f}) m")
     finally:
         cam.release()
         cv2.destroyAllWindows()
@@ -140,10 +160,17 @@ def main():
         if err_cm[i] > 1.5:
             print(f"  point {i + 1} is off by {err_cm[i]:.1f} cm (touch it more carefully next time)")
 
+    # Table height as a plane: the table may tilt, and joint readings drift with reach.
+    A = np.c_[rob[:, 0], rob[:, 1], np.ones(len(rob))]
+    plane, *_ = np.linalg.lstsq(A, rob[:, 2], rcond=None)
+    z_err = np.abs(A @ plane - rob[:, 2]).max() * 100
+    print(f"Table height: varies {np.ptp(rob[:, 2]) * 100:.1f} cm over the area, plane fit within {z_err:.1f} cm")
+
     CALIB_PATH.parent.mkdir(exist_ok=True)
     CALIB_PATH.write_text(json.dumps({
         "homography": H.tolist(),
         "table_z_m": float(rob[:, 2].mean()),
+        "table_plane": plane.tolist(),
         "grasp_rotation": np.mean(rots, axis=0).tolist(),  # average of the pointing-down poses
         "look_joints": look if wrist else None,
         "image_size": [w, h],

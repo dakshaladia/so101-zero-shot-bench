@@ -1,15 +1,16 @@
 # 10 fixed cube positions, used for every model.
-# Coordinates are 0-1000 normalized image coords (x = left->right, y = top->bottom).
-# Before each trial, the runner shows where to place the cube. Edit these to fit your table.
+# Coordinates are 0-1000 normalized image coords (x = left->right, y = top->bottom),
+# in the wrist camera's look-pose view. Chosen to be visible (not behind the gripper
+# jaws), within reach, and at least 12 cm from the bowl. Redo if you recalibrate.
 bowl: [800, 500]
 cube:
-  - [250, 300]
-  - [350, 650]
-  - [450, 450]
-  - [300, 500]
-  - [550, 250]
-  - [500, 700]
-  - [200, 700]
-  - [600, 500]
-  - [400, 250]
-  - [250, 450]
+  - [250, 320]
+  - [400, 320]
+  - [530, 330]
+  - [180, 440]
+  - [330, 440]
+  - [480, 450]
+  - [110, 560]
+  - [260, 560]
+  - [90, 360]
+  - [220, 380]
