@@ -342,6 +342,11 @@ class RealRobot(RobotBase):
         self.at_look = False
 
     def close(self) -> None:
+        """Park at home before the motors switch off, so the arm doesn't drop from wherever it is."""
+        try:
+            self.home()
+        except Exception as e:  # still release everything
+            print(f"could not move home before shutdown: {e}")
         self.cam.release()
         self.robot.disconnect()
 
