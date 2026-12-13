@@ -112,12 +112,41 @@ class RealSenseCam:
     def __init__(self, cc: dict):
         import pyrealsense2 as rs
 
+        self.rs, self.cc = rs, cc
+        try:
+            self._start()
+        except RuntimeError as e:  # often a stuck camera after an earlier run
+            print(f"RealSense: {e}; resetting the camera and retrying...", flush=True)
+            self._hardware_reset()
+            self._start()
+
+    def _start(self) -> None:
+        rs, cc = self.rs, self.cc
         self.pipe, cfg = rs.pipeline(), rs.config()
         cfg.enable_device(str(cc["serial_number_or_name"]))
         cfg.enable_stream(rs.stream.color, cc["width"], cc["height"], rs.format.bgr8, cc["fps"])
         self.pipe.start(cfg)
-        for _ in range(30):  # let auto-exposure settle
-            self.pipe.wait_for_frames(5000)
+        try:
+            self.pipe.wait_for_frames(10000)  # first frame can be slow
+            for _ in range(30):  # let auto-exposure settle
+                self.pipe.wait_for_frames(5000)
+        except RuntimeError:
+            self.pipe.stop()
+            raise
+
+    def _hardware_reset(self) -> None:
+        serial = str(self.cc["serial_number_or_name"])
+        for d in self.rs.context().query_devices():
+            if d.get_info(self.rs.camera_info.serial_number) == serial:
+                d.hardware_reset()
+        time.sleep(3)
+        for _ in range(20):  # wait for it to come back on USB
+            if any(d.get_info(self.rs.camera_info.serial_number) == serial
+                   for d in self.rs.context().query_devices()):
+                time.sleep(2)
+                return
+            time.sleep(1)
+        raise RuntimeError("RealSense did not come back after reset; unplug and replug it")
 
     def read(self, flush: int = 2) -> np.ndarray:
         for _ in range(flush):  # make sure the frame is fresh
