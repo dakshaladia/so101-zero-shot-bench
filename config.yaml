@@ -45,10 +45,9 @@ models:
   gemini-robotics-er-2:
     provider: gemini
     model_id: gemini-robotics-er-2-preview
-  qwen4-35b-a3b:
-    provider: openai_compatible
-    # Served by Fireworks (OpenAI-compatible). Not serverless: needs an on-demand deployment.
-    # If calls fail with "model not found", use the model string from your deployment page.
-    model_id: accounts/fireworks/models/qwen4-35b-a3b
-    base_url: https://api.fireworks.ai/inference/v1
-    api_key_env: FIREWORKS_API_KEY
+  # Skipped for now. Served by Fireworks; needs an on-demand deployment (not serverless).
+  # qwen4-35b-a3b:
+  #   provider: openai_compatible
+  #   model_id: accounts/fireworks/models/qwen4-35b-a3b
+  #   base_url: https://api.fireworks.ai/inference/v1
+  #   api_key_env: FIREWORKS_API_KEY
