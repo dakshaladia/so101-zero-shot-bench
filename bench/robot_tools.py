@@ -1,0 +1,254 @@
+"""The robot tools every model gets. Same names, same schemas, same behavior.
+
+Coordinates: models point in the camera image using 0-1000 normalized coords
+(x = left->right, y = top->bottom). A homography from calibration maps that to
+the robot's table (x, y) in meters. Height is given in cm above the table.
+"""
+
+from __future__ import annotations
+
+import json
+import time
+from dataclasses import dataclass, field
+
+import cv2
+import numpy as np
+
+from .config import ROOT
+
+CALIB_PATH = ROOT / "calibration" / "camera_to_robot.json"
+ARM_JOINTS = ["shoulder_pan", "shoulder_lift", "elbow_flex", "wrist_flex", "wrist_roll"]
+
+# ---------------------------------------------------------------- tool schemas
+# Plain JSON Schema. Each agent adapter wraps these in its provider's format.
+TOOLS = [
+    {
+        "name": "get_image",
+        "description": "Take a photo with the top-down camera. Returns the current image.",
+        "parameters": {"type": "object", "properties": {}, "required": [], "additionalProperties": False},
+    },
+    {
+        "name": "move_to",
+        "description": (
+            "Move the gripper tip above a point in the camera image. x and y are normalized image "
+            "coordinates from 0 to 1000 (x: left->right, y: top->bottom). z_cm is the height of the "
+            "gripper tip above the table in centimeters (0.5 = touching the table, 10 = safe travel height)."
+        ),
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "x": {"type": "number", "description": "0-1000, left to right in the image"},
+                "y": {"type": "number", "description": "0-1000, top to bottom in the image"},
+                "z_cm": {"type": "number", "description": "height above table in cm"},
+            },
+            "required": ["x", "y", "z_cm"],
+            "additionalProperties": False,
+        },
+    },
+    {
+        "name": "open_gripper",
+        "description": "Open the gripper.",
+        "parameters": {"type": "object", "properties": {}, "required": [], "additionalProperties": False},
+    },
+    {
+        "name": "close_gripper",
+        "description": "Close the gripper to grasp an object.",
+        "parameters": {"type": "object", "properties": {}, "required": [], "additionalProperties": False},
+    },
+    {
+        "name": "home",
+        "description": "Move the arm to its safe home pose, out of the camera view.",
+        "parameters": {"type": "object", "properties": {}, "required": [], "additionalProperties": False},
+    },
+    {
+        "name": "task_complete",
+        "description": "Call this once when you believe the task is finished.",
+        "parameters": {
+            "type": "object",
+            "properties": {"success": {"type": "boolean"}, "note": {"type": "string"}},
+            "required": ["success", "note"],
+            "additionalProperties": False,
+        },
+    },
+]
+
+
+@dataclass
+class ToolResult:
+    text: str
+    image_jpeg: bytes | None = None
+    done: bool = False
+
+
+def encode_jpeg(frame_bgr: np.ndarray, quality: int = 85) -> bytes:
+    ok, buf = cv2.imencode(".jpg", frame_bgr, [cv2.IMWRITE_JPEG_QUALITY, quality])
+    assert ok
+    return buf.tobytes()
+
+
+# ---------------------------------------------------------------- base class
+@dataclass
+class RobotBase:
+    cfg: dict
+    log: list = field(default_factory=list)
+
+    def call(self, name: str, args: dict) -> ToolResult:
+        """Dispatch a model's tool call. Errors go back to the model as text."""
+        t0 = time.time()
+        try:
+            if name == "get_image":
+                r = ToolResult("Here is the current camera image.", self.get_image())
+            elif name == "move_to":
+                x, y, z = float(args["x"]), float(args["y"]), float(args["z_cm"])
+                if not (0 <= x <= 1000 and 0 <= y <= 1000):
+                    raise ValueError("x and y must be between 0 and 1000")
+                self.move_to(x, y, z)
+                r = ToolResult(f"Moved to x={x:.0f}, y={y:.0f}, z={z:.1f} cm.")
+            elif name == "open_gripper":
+                self.set_gripper(self.cfg["motion"]["gripper_open"])
+                r = ToolResult("Gripper open.")
+            elif name == "close_gripper":
+                self.set_gripper(self.cfg["motion"]["gripper_closed"])
+                r = ToolResult("Gripper closed.")
+            elif name == "home":
+                self.home()
+                r = ToolResult("Arm at home.")
+            elif name == "task_complete":
+                r = ToolResult("Recorded.", done=True)
+            else:
+                r = ToolResult(f"Error: unknown tool {name}")
+        except Exception as e:  # report to the model, keep the trial going
+            r = ToolResult(f"Error: {e}")
+        self.log.append({"tool": name, "args": args, "result": r.text, "sec": round(time.time() - t0, 3)})
+        return r
+
+    # implemented by subclasses
+    def get_image(self) -> bytes: ...
+    def move_to(self, x: float, y: float, z_cm: float) -> None: ...
+    def set_gripper(self, value: float) -> None: ...
+    def home(self) -> None: ...
+    def close(self) -> None: ...
+
+
+# ---------------------------------------------------------------- real SO-101
+class RealRobot(RobotBase):
+    def __init__(self, cfg: dict):
+        super().__init__(cfg)
+        from lerobot.model.kinematics import RobotKinematics
+        from lerobot.robots.so_follower import SO101Follower, SO101FollowerConfig
+
+        rc = cfg["robot"]
+        self.robot = SO101Follower(SO101FollowerConfig(port=rc["port"], id=rc["id"]))
+        self.robot.connect()
+        self.kin = RobotKinematics(str(ROOT / rc["urdf_path"]), "gripper_frame_link", ARM_JOINTS)
+
+        cc = cfg["camera"]
+        self.cam = cv2.VideoCapture(cc["index"])
+        self.cam.set(cv2.CAP_PROP_FRAME_WIDTH, cc["width"])
+        self.cam.set(cv2.CAP_PROP_FRAME_HEIGHT, cc["height"])
+
+        calib = json.loads(CALIB_PATH.read_text())
+        self.H = np.array(calib["homography"])            # normalized image -> robot (x, y) m
+        self.table_z = calib["table_z_m"]                 # gripper tip z when touching table
+        self.grasp_R = np.array(calib["grasp_rotation"])  # gripper orientation when pointing down
+
+    # --- low level
+    def joints(self) -> dict:
+        obs = self.robot.get_observation()
+        return {k.removesuffix(".pos"): v for k, v in obs.items() if k.endswith(".pos")}
+
+    def _send_smooth(self, target: dict) -> None:
+        """Move in small steps so a bad target can't make the arm jump."""
+        mc, rc = self.cfg["motion"], self.cfg["robot"]
+        cur = self.joints()
+        steps = max(1, int(max(abs(target[k] - cur[k]) for k in target) / rc["max_step_deg"]))
+        for i in range(1, steps + 1):
+            a = i / steps
+            self.robot.send_action({f"{k}.pos": cur[k] + a * (target[k] - cur[k]) for k in target})
+            time.sleep(1 / rc["control_hz"])
+        time.sleep(0.3)
+
+    def pixel_to_robot(self, x: float, y: float) -> tuple[float, float]:
+        p = self.H @ np.array([x, y, 1.0])
+        return p[0] / p[2], p[1] / p[2]
+
+    # --- tools
+    def get_image(self) -> bytes:
+        for _ in range(3):  # drop stale buffered frames
+            self.cam.read()
+        ok, frame = self.cam.read()
+        if not ok:
+            raise RuntimeError("camera read failed")
+        return encode_jpeg(frame)
+
+    def move_to(self, x: float, y: float, z_cm: float) -> None:
+        z_cm = max(z_cm, self.cfg["motion"]["min_z_cm"])
+        rx, ry = self.pixel_to_robot(x, y)
+        T = np.eye(4)
+        T[:3, :3] = self.grasp_R
+        T[:3, 3] = [rx, ry, self.table_z + z_cm / 100]
+
+        cur = self.joints()
+        q = np.array([cur[j] for j in ARM_JOINTS])
+        for _ in range(60):  # the placo solver takes one step per call
+            q = self.kin.inverse_kinematics(q, T, position_weight=1.0, orientation_weight=0.05)
+        err = np.linalg.norm(self.kin.forward_kinematics(q)[:3, 3] - T[:3, 3])
+        if err > 0.01:
+            raise RuntimeError(f"point is out of reach (IK error {err*100:.1f} cm)")
+        self._send_smooth(dict(zip(ARM_JOINTS, q.tolist())))
+
+    def set_gripper(self, value: float) -> None:
+        self._send_smooth({"gripper": value})
+
+    def home(self) -> None:
+        self._send_smooth(self.cfg["motion"]["home_joints_deg"])
+
+    def close(self) -> None:
+        self.cam.release()
+        self.robot.disconnect()
+
+
+# ---------------------------------------------------------------- mock (no hardware)
+class MockRobot(RobotBase):
+    """Fake scene for testing the agent loop and API costs without the arm."""
+
+    def __init__(self, cfg: dict, cube=(300, 500), bowl=(800, 500)):
+        super().__init__(cfg)
+        self.cube, self.bowl = list(cube), list(bowl)
+        self.tip = [500.0, 100.0, 10.0]
+        self.gripper_open, self.holding = True, False
+
+    def get_image(self) -> bytes:
+        w, h = 1280, 720
+        img = np.full((h, w, 3), 200, np.uint8)
+        px = lambda p: (int(p[0] / 1000 * w), int(p[1] / 1000 * h))
+        cv2.circle(img, px(self.bowl), 70, (120, 120, 120), -1)
+        cv2.circle(img, px(self.bowl), 55, (90, 90, 90), -1)
+        c = px(self.cube)
+        cv2.rectangle(img, (c[0] - 18, c[1] - 18), (c[0] + 18, c[1] + 18), (30, 30, 220), -1)
+        t = px(self.tip)
+        cv2.circle(img, t, 10, (20, 20, 20), 2)
+        return encode_jpeg(img)
+
+    def move_to(self, x, y, z_cm):
+        self.tip = [x, y, z_cm]
+        if self.holding:
+            self.cube = [x, y]
+
+    def set_gripper(self, value):
+        closing = value < self.cfg["motion"]["gripper_open"] / 2
+        near = np.hypot(self.tip[0] - self.cube[0], self.tip[1] - self.cube[1]) < 30 and self.tip[2] < 3
+        if closing:
+            self.holding = near
+        else:
+            self.holding = False
+        self.gripper_open = not closing
+
+    def home(self):
+        self.move_to(500, 100, 10)
+
+    def cube_in_bowl(self) -> bool:
+        return (not self.holding) and np.hypot(self.cube[0] - self.bowl[0], self.cube[1] - self.bowl[1]) < 60
+
+    def close(self):
+        pass

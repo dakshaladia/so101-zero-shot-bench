@@ -1,0 +1,7 @@
+__pycache__/
+*.pyc
+.env
+.DS_Store
+assets/so101/
+calibration/*.json
+results/*.jsonl

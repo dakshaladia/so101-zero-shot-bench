@@ -1,0 +1,70 @@
+# SO-101 zero-shot benchmark
+
+One simple task, five frontier models, no training data.
+
+**Task:** pick up the red cube and put it in the bowl.
+
+Each model sees the top-down camera and controls the arm only through the same 6 tools.
+
+## Models
+
+| Model | Provider | Model ID |
+|---|---|---|
+| Claude Opus 5.5 | Anthropic | `claude-opus-5-5` |
+| GPT-6.3 Astra | OpenAI | `gpt-6.3-astra` |
+| Gemini 4 Neon | Google | `gemini-4-neon` (verify) |
+| Gemini Robotics ER 2 | Google | `gemini-robotics-er-2-preview` |
+| Qwen4-35B-A3B | Alibaba | `qwen4-35b-a3b` |
+
+## Tools (identical for every model)
+
+| Tool | What it does |
+|---|---|
+| `get_image()` | Returns the top-down camera image |
+| `move_to(x, y, z_cm)` | Moves the gripper tip above image point (x, y), given as 0–1000 normalized coords, at a height in cm |
+| `open_gripper()` / `close_gripper()` | Opens or closes the gripper |
+| `home()` | Moves to a safe pose out of the camera view |
+| `task_complete(success, note)` | The model says it's done |
+
+Models point in image coordinates, and calibration converts those to robot coordinates. No model has to guess metric positions.
+
+## Setup
+
+```bash
+conda activate /Users/<you>/conda/envs/lerobot   # env with LeRobot + placo
+pip install -r requirements.txt
+```
+
+SO-101 URDF: copy `Simulation/SO101/` (`so101_new_calib.urdf` and its `assets/` folder) from the
+[SO-ARM100 repo](https://github.com/TheRobotStudio/SO-ARM100) into `assets/so101/`.
+
+API keys: set `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `GEMINI_API_KEY` and `DASHSCOPE_API_KEY` in your shell (see `.env.example`).
+
+## Steps
+
+| # | Command | Done when |
+|---|---|---|
+| 1 | `lerobot-calibrate --robot.type=so101_follower --robot.port=... --robot.id=my_follower` | Motors calibrated |
+| 2 | Edit `config.yaml` (port, id, camera index, home pose) | — |
+| 3 | `python scripts/calibrate_camera.py` | Reprojection error < 1 cm |
+| 4 | `python scripts/scripted_pick.py` | 9 of 10 hand-clicked picks succeed |
+| 5 | `python scripts/run_benchmark.py --model claude-opus-5-5 --mock --trials 1` | Agent loop works on the fake scene |
+| 6 | `python scripts/run_benchmark.py --model <name>` for each model | 10 real trials logged |
+| 7 | `python scripts/summarize.py` | Results table |
+
+## Fair comparison rules
+
+- Same system prompt, task text and tools for every model (`bench/agents/__init__.py`)
+- Same 10 cube positions (`positions.yaml`), camera pose and lighting
+- Max 25 tool calls per trial
+- Success is judged by you, not by the model's `task_complete` claim
+- No model fallback: a refusal or API error counts as a failed trial
+
+## Layout
+
+```
+bench/robot_tools.py   tools, real SO-101 driver, mock scene
+bench/agents/          one adapter per API (Claude, OpenAI-style, Gemini)
+scripts/               calibrate, scripted test, benchmark, summary
+results/               one JSONL per model (not committed)
+```

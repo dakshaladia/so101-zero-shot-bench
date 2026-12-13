@@ -1,0 +1,65 @@
+"""Check the robot without any model: click the cube, then the bowl, and the arm runs a fixed pick and place.
+
+If this doesn't work 9/10 times, fix calibration/IK before benchmarking models.
+Use --mock to try it without hardware.
+"""
+
+import argparse
+import sys
+from pathlib import Path
+
+import cv2
+import numpy as np
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+from bench.config import load_config  # noqa: E402
+from bench.robot_tools import MockRobot, RealRobot  # noqa: E402
+
+
+def click_points(jpeg: bytes, n: int) -> list:
+    img = cv2.imdecode(np.frombuffer(jpeg, np.uint8), cv2.IMREAD_COLOR)
+    h, w = img.shape[:2]
+    pts = []
+    cv2.namedWindow("click cube, then bowl")
+    cv2.setMouseCallback("click cube, then bowl",
+                         lambda e, x, y, *_: pts.append((x / w * 1000, y / h * 1000)) if e == cv2.EVENT_LBUTTONDOWN else None)
+    while len(pts) < n:
+        cv2.imshow("click cube, then bowl", img)
+        cv2.waitKey(30)
+    cv2.destroyAllWindows()
+    return pts
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--mock", action="store_true")
+    a = ap.parse_args()
+    cfg = load_config()
+    robot = MockRobot(cfg) if a.mock else RealRobot(cfg)
+    safe = cfg["motion"]["safe_z_cm"]
+    try:
+        robot.call("home", {})
+        (cx, cy), (bx, by) = click_points(robot.call("get_image", {}).image_jpeg, 2)
+        plan = [
+            ("open_gripper", {}),
+            ("move_to", {"x": cx, "y": cy, "z_cm": safe}),
+            ("move_to", {"x": cx, "y": cy, "z_cm": 1.0}),
+            ("close_gripper", {}),
+            ("move_to", {"x": cx, "y": cy, "z_cm": safe}),
+            ("move_to", {"x": bx, "y": by, "z_cm": safe}),
+            ("open_gripper", {}),
+            ("home", {}),
+        ]
+        for name, args in plan:
+            r = robot.call(name, args)
+            print(f"{name:14s} {args} -> {r.text}")
+            if r.text.startswith("Error"):
+                break
+        if a.mock:
+            print("cube in bowl:", robot.cube_in_bowl())
+    finally:
+        robot.close()
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,7 @@
+# LeRobot is installed separately (editable clone, with placo for kinematics).
+anthropic
+openai
+google-genai
+opencv-python
+numpy
+pyyaml

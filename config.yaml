@@ -1,0 +1,50 @@
+# Benchmark config. Edit the robot/camera values for your setup.
+
+robot:
+  port: /dev/tty.usbmodemXXXX        # find with: lerobot-find-port
+  id: my_follower                    # must match your calibration file name
+  urdf_path: assets/so101/so101_new_calib.urdf
+  max_step_deg: 4.0                  # max joint change per control tick (safety)
+  control_hz: 30
+
+camera:
+  index: 0                           # find with: lerobot-find-cameras opencv
+  width: 1280
+  height: 720
+
+motion:
+  safe_z_cm: 10.0                    # travel height above the table
+  min_z_cm: 0.5                      # never go lower than this
+  gripper_open: 60.0                 # 0-100 range
+  gripper_closed: 2.0
+  home_joints_deg:                   # a safe pose that keeps the arm out of the camera view
+    shoulder_pan: 0.0
+    shoulder_lift: -100.0
+    elbow_flex: 95.0
+    wrist_flex: 60.0
+    wrist_roll: 0.0
+
+run:
+  max_steps: 25                      # max tool calls per trial
+  trials: 10
+  positions_file: positions.yaml
+
+# The same task, prompt and tools go to every model.
+models:
+  claude-opus-5-5:
+    provider: anthropic
+    model_id: claude-opus-5-5
+  gpt-6.3-astra:
+    provider: openai
+    model_id: gpt-6.3-astra
+  gemini-4-neon:
+    provider: gemini
+    model_id: gemini-4-neon          # VERIFY at ai.google.dev/gemini-api/docs/models
+  gemini-robotics-er-2:
+    provider: gemini
+    model_id: gemini-robotics-er-2-preview
+  qwen4-35b-a3b:
+    provider: openai_compatible
+    model_id: qwen4-35b-a3b
+    base_url: https://dashscope-intl.aliyuncs.com/compatible-mode/v1
+    api_key_env: DASHSCOPE_API_KEY
