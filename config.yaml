@@ -8,15 +8,16 @@ robot:
   control_hz: 30
 
 camera:
-  type: realsense                    # realsense or opencv
-  width: 640                         # on USB 2 the D435 color stream tops out around 640x480 @ 15 fps
-  height: 480
-  # --- realsense (color stream only; depth not used; needs sudo on macOS)
-  serial_number_or_name: "042222070982"  # your D435
-  fps: 15
-  # --- opencv webcam settings (used when type: opencv; iPhone was index 2 at 1920x1080)
-  index: 2                           # find with: lerobot-find-cameras opencv (numbers can change when devices are replugged)
+  type: opencv                       # opencv (USB webcam) or realsense
+  mount: wrist                       # wrist: photos from a fixed look pose (set in calibration); fixed: camera on a stand
+  index: 0                           # wrist cam ("icspring camera"); find with: python scripts/probe_cameras.py
+                                     # (numbers can change when cameras are plugged in or out)
+  width: 1280
+  height: 720
   stereo: none                       # side-by-side stereo: "left" or "right" eye; "none" for a normal camera
+  # --- realsense only (needs sudo on macOS; on USB 2 use 640x480 @ 15 fps)
+  serial_number_or_name: "042222070982"
+  fps: 15
 
 motion:
   safe_z_cm: 10.0                    # travel height above the table

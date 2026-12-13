@@ -4,7 +4,9 @@ One simple task, five frontier models, no training data.
 
 **Task:** pick up the red cube and put it in the bowl.
 
-Each model sees the top-down camera and controls the arm only through the same 6 tools.
+Each model sees the table through the wrist camera and controls the arm only through the same 6 tools.
+The camera rides on the gripper, so `get_image()` first moves the arm to a fixed look pose: every photo
+has the same viewpoint, which keeps one calibration valid.
 
 ## Models
 
@@ -20,10 +22,10 @@ Each model sees the top-down camera and controls the arm only through the same 6
 
 | Tool | What it does |
 |---|---|
-| `get_image()` | Returns the top-down camera image |
+| `get_image()` | Moves to the look pose and returns a photo of the table from above |
 | `move_to(x, y, z_cm)` | Moves the gripper tip above image point (x, y), given as 0–1000 normalized coords, at a height in cm |
 | `open_gripper()` / `close_gripper()` | Opens or closes the gripper |
-| `home()` | Moves to a safe pose out of the camera view |
+| `home()` | Moves to a safe pose |
 | `task_complete(success, note)` | The model says it's done |
 
 Models point in image coordinates, and calibration converts those to robot coordinates. No model has to guess metric positions.
@@ -40,7 +42,11 @@ SO-101 URDF: copy `Simulation/SO101/` (`so101_new_calib.urdf` and its `assets/` 
 
 API keys: set `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `GEMINI_API_KEY` and `FIREWORKS_API_KEY` in your shell (see `.env.example`).
 
-**RealSense on macOS** (`camera.type: realsense`): the camera needs root, so run any script that uses it as
+**Camera:** the wrist camera is OpenCV `camera.index` in `config.yaml`. Find it with
+`python scripts/probe_cameras.py` (saves one photo per index to `outputs/probe/`); the number can change when cameras
+are plugged in or out. A fixed camera on a stand also works: set `camera.mount: fixed`.
+
+**RealSense on macOS** (`camera.type: realsense`, optional): the camera needs root, so run any script that uses it as
 `sudo -E ~/conda/envs/lerobot/bin/python scripts/<script>.py`. `-E` keeps your API keys; files the
 scripts write are handed back to your user. Close other camera apps first. If it fails with
 "failed to set power state", unplug the camera, plug it into a different USB port, and try again.
@@ -52,8 +58,8 @@ Check the camera alone with `scripts/test_realsense.py`.
 |---|---|---|
 | 1 | `lerobot-calibrate --robot.type=so101_follower --robot.port=... --robot.id=my_follower` | Motors calibrated |
 | 2 | Edit `config.yaml` (port, id, camera index, home pose) | — |
-| 3 | `python scripts/preview_camera.py` | Work area, bowl and arm reach all in view |
-| 4 | `python scripts/calibrate_camera.py` | Reprojection error < 1 cm |
+| 3 | `python scripts/preview_camera.py` | Camera works (Q to quit) |
+| 4 | Put 6–8 coins or paper dots on the table, then `python scripts/calibrate_camera.py` (see its on-screen steps) | Reprojection error < 1 cm |
 | 5 | `python scripts/scripted_pick.py` | 9 of 10 hand-clicked picks succeed |
 | 6 | `python scripts/run_benchmark.py --model claude-opus-5-5 --mock --trials 1` | Agent loop works on the fake scene |
 | 7 | `python scripts/run_benchmark.py --model <name>` for each model | 10 real trials logged |
@@ -62,7 +68,7 @@ Check the camera alone with `scripts/test_realsense.py`.
 ## Fair comparison rules
 
 - Same system prompt, task text and tools for every model (`bench/agents/__init__.py`)
-- Same 10 cube positions (`positions.yaml`), camera pose and lighting
+- Same 10 cube positions (`positions.yaml`), look pose and lighting
 - Max 25 tool calls per trial
 - Success is judged by you, not by the model's `task_complete` claim
 - No model fallback: a refusal or API error counts as a failed trial

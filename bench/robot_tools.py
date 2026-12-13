@@ -3,6 +3,10 @@
 Coordinates: models point in the camera image using 0-1000 normalized coords
 (x = left->right, y = top->bottom). A homography from calibration maps that to
 the robot's table (x, y) in meters. Height is given in cm above the table.
+
+Wrist camera: the camera rides on the gripper, so get_image first moves the arm
+to a fixed "look pose" (saved by calibration). Every photo then has the same
+viewpoint, and one homography is valid for all of them.
 """
 
 from __future__ import annotations
@@ -25,7 +29,10 @@ IK_SEED = np.array([0.0, -30.0, 30.0, 90.0, 0.0])  # mid-range pose, gripper poi
 TOOLS = [
     {
         "name": "get_image",
-        "description": "Take a photo with the top-down camera. Returns the current image.",
+        "description": (
+            "Take a photo of the table from above and return it. The arm first moves to its fixed "
+            "camera pose, so every photo has the same viewpoint and coordinates stay valid."
+        ),
         "parameters": {"type": "object", "properties": {}, "required": [], "additionalProperties": False},
     },
     {
@@ -58,7 +65,7 @@ TOOLS = [
     },
     {
         "name": "home",
-        "description": "Move the arm to its safe home pose, out of the camera view.",
+        "description": "Move the arm to its safe home pose.",
         "parameters": {"type": "object", "properties": {}, "required": [], "additionalProperties": False},
     },
     {
@@ -251,6 +258,8 @@ class RealRobot(RobotBase):
         self.H = np.array(calib["homography"])            # normalized image -> robot (x, y) m
         self.table_z = calib["table_z_m"]                 # gripper tip z when touching table
         self.grasp_R = np.array(calib["grasp_rotation"])  # gripper orientation when pointing down
+        self.look = calib.get("look_joints")              # wrist camera: pose for every photo
+        self.at_look = False
 
     # --- low level
     def joints(self) -> dict:
@@ -274,7 +283,11 @@ class RealRobot(RobotBase):
 
     # --- tools
     def get_image(self) -> bytes:
-        return encode_jpeg(read_frame(self.cam, self.cfg["camera"]))
+        if self.look and not self.at_look:
+            self._send_smooth(self.look)  # arm joints only; the gripper keeps its state
+            time.sleep(0.5)               # let it settle so the photo isn't blurred
+            self.at_look = True
+        return encode_jpeg(read_frame(self.cam, self.cfg["camera"], flush=5))
 
     def move_to(self, x: float, y: float, z_cm: float) -> None:
         z_cm = max(z_cm, self.cfg["motion"]["min_z_cm"])
@@ -297,12 +310,14 @@ class RealRobot(RobotBase):
         if err > 0.01:
             raise RuntimeError(f"point is out of reach (IK error {err*100:.1f} cm)")
         self._send_smooth(dict(zip(ARM_JOINTS, q.tolist())))
+        self.at_look = False
 
     def set_gripper(self, value: float) -> None:
         self._send_smooth({"gripper": value})
 
     def home(self) -> None:
         self._send_smooth(self.cfg["motion"]["home_joints_deg"])
+        self.at_look = False
 
     def close(self) -> None:
         self.cam.release()

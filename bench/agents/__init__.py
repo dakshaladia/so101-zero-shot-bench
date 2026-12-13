@@ -5,7 +5,8 @@ send prompt -> model calls tools -> we run them on the robot -> send results bac
 
 from dataclasses import dataclass, field
 
-SYSTEM_PROMPT = """You control a 6-DoF SO-101 robot arm with a parallel gripper, seen by a fixed top-down camera.
+SYSTEM_PROMPT = """You control a 6-DoF SO-101 robot arm with a parallel gripper. A camera on the arm photographs the table
+from above, always from the same fixed viewpoint (get_image moves the arm there first).
 
 Coordinates: point in the camera image with x, y from 0 to 1000 (x: left->right, y: top->bottom).
 Heights are in cm above the table. The cube is about 2.5 cm tall.

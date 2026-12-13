@@ -1,6 +1,7 @@
-"""Live view of exactly what the models will see (one stereo eye). Use it to position the camera.
+"""Live camera view with the 0-1000 grid models use. Checks that the camera works.
 
-Check that the cube area, the bowl, and the arm's reach all fit in the view.
+Wrist camera: the real model view comes from the look pose, which calibration saves.
+Fixed camera: check that the cube area, the bowl, and the arm's reach all fit in the view.
 The grid shows the 0-1000 coordinates models use. Press Q to quit.
 """
 
