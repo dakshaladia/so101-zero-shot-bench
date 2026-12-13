@@ -1,4 +1,4 @@
-"""Check the robot without any model: click the pad, then the bowl, and the arm runs a fixed pick and place.
+"""Check the robot without any model: click the object, then the bowl, and the arm runs a fixed pick and place.
 
 If this doesn't work 9/10 times, fix calibration/IK before benchmarking models.
 Use --mock to try it without hardware.
@@ -22,11 +22,11 @@ def click_points(jpeg: bytes, n: int) -> list:
     img = cv2.imdecode(np.frombuffer(jpeg, np.uint8), cv2.IMREAD_COLOR)
     h, w = img.shape[:2]
     pts = []
-    cv2.namedWindow("click pad, then bowl")
-    cv2.setMouseCallback("click pad, then bowl",
+    cv2.namedWindow("click object, then bowl")
+    cv2.setMouseCallback("click object, then bowl",
                          lambda e, x, y, *_: pts.append((x / w * 1000, y / h * 1000)) if e == cv2.EVENT_LBUTTONDOWN else None)
     while len(pts) < n:
-        cv2.imshow("click pad, then bowl", img)
+        cv2.imshow("click object, then bowl", img)
         cv2.waitKey(30)
     cv2.destroyAllWindows()
     return pts

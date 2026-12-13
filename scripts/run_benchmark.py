@@ -59,7 +59,7 @@ def main():
                 success = robot.cube_in_bowl()
             else:
                 robot.home()
-                success = input("Is the pad in the bowl? [y/n] ").strip().lower().startswith("y")
+                success = input("Is the cylinder in the bowl? [y/n] ").strip().lower().startswith("y")
 
             row = {
                 "model": a.model, "trial": i, "cube_pos": cube, "success": success,
