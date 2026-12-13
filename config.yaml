@@ -1,7 +1,7 @@
 # Benchmark config. Edit the robot/camera values for your setup.
 
 robot:
-  port: /dev/tty.usbmodemXXXX        # find with: lerobot-find-port
+  port: /dev/tty.usbmodem5B790800551 # find with: lerobot-find-port
   id: my_follower                    # must match your calibration file name
   urdf_path: assets/so101/so101_new_calib.urdf
   max_step_deg: 4.0                  # max joint change per control tick (safety)
