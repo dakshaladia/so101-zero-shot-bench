@@ -2,7 +2,10 @@
 
 One simple task, five frontier models, no training data.
 
-**Task:** pick up the red cube and put it in the bowl.
+**Task:** pick up the blue sticky note pad and put it in the silver bowl.
+
+Objects: a standard 7.5 cm sticky note pad and a small steel bowl. Place the pad with its edges
+square to the gripper jaws: the tools can't rotate the wrist.
 
 Each model sees the table through the wrist camera and controls the arm only through the same 6 tools.
 The camera rides on the gripper, so `get_image()` first moves the arm to a fixed look pose: every photo
@@ -68,7 +71,7 @@ Check the camera alone with `scripts/test_realsense.py`.
 ## Fair comparison rules
 
 - Same system prompt, task text and tools for every model (`bench/agents/__init__.py`)
-- Same 10 cube positions (`positions.yaml`), look pose and lighting
+- Same 10 pad positions (`positions.yaml`), look pose and lighting
 - Max 25 tool calls per trial
 - Success is judged by you, not by the model's `task_complete` claim
 - No model fallback: a refusal or API error counts as a failed trial

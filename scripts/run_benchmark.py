@@ -46,14 +46,14 @@ def main():
                 robot = real
                 robot.log = []
                 robot.home()
-                input(f"\nTrial {i+1}/{n}: place the cube at image ({cube[0]}, {cube[1]}), then press Enter ")
+                input(f"\nTrial {i+1}/{n}: place the pad at image ({cube[0]}, {cube[1]}), edges square to the jaws, then Enter ")
 
             r = agent.run(robot, cfg["run"]["max_steps"])
             if a.mock:
                 success = robot.cube_in_bowl()
             else:
                 robot.home()
-                success = input("Is the cube in the bowl? [y/n] ").strip().lower().startswith("y")
+                success = input("Is the pad in the bowl? [y/n] ").strip().lower().startswith("y")
 
             row = {
                 "model": a.model, "trial": i, "cube_pos": cube, "success": success,
