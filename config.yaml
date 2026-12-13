@@ -8,10 +8,15 @@ robot:
   control_hz: 30
 
 camera:
-  index: 0                           # find with: lerobot-find-cameras opencv
-  width: 2560                        # full frame size the camera sends (both eyes for stereo)
+  type: realsense                    # realsense or opencv
+  # --- realsense (color stream only; depth not used)
+  serial_number_or_name: "SET_ME"    # find with: lerobot-find-cameras realsense
+  width: 1280
   height: 720
-  stereo: left                       # side-by-side stereo: keep "left" or "right" eye; use "none" for a normal camera
+  fps: 30
+  # --- opencv webcam settings (used when type: opencv)
+  index: 0                           # find with: lerobot-find-cameras opencv
+  stereo: none                       # side-by-side stereo: "left" or "right" eye; "none" for a normal camera
 
 motion:
   safe_z_cm: 10.0                    # travel height above the table

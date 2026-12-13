@@ -81,11 +81,57 @@ class ToolResult:
     done: bool = False
 
 
-def open_camera(cc: dict) -> cv2.VideoCapture:
-    cam = cv2.VideoCapture(cc["index"])
-    cam.set(cv2.CAP_PROP_FRAME_WIDTH, cc["width"])
-    cam.set(cv2.CAP_PROP_FRAME_HEIGHT, cc["height"])
-    return cam
+class OpenCVCam:
+    """Any webcam, including side-by-side stereo cameras."""
+
+    def __init__(self, cc: dict):
+        self.cc = cc
+        self.cap = cv2.VideoCapture(cc["index"])
+        self.cap.set(cv2.CAP_PROP_FRAME_WIDTH, cc["width"])
+        self.cap.set(cv2.CAP_PROP_FRAME_HEIGHT, cc["height"])
+
+    def read(self, flush: int = 3) -> np.ndarray:
+        for _ in range(flush):  # drop stale buffered frames
+            self.cap.read()
+        ok, frame = self.cap.read()
+        if not ok:
+            raise RuntimeError("camera read failed")
+        return crop_eye(frame, self.cc)
+
+    def release(self) -> None:
+        self.cap.release()
+
+
+class RealSenseCam:
+    """Intel RealSense color stream, through LeRobot's driver. Depth is not used."""
+
+    def __init__(self, cc: dict):
+        from lerobot.cameras.configs import ColorMode
+        from lerobot.cameras.realsense import RealSenseCamera, RealSenseCameraConfig
+
+        self.cam = RealSenseCamera(RealSenseCameraConfig(
+            serial_number_or_name=str(cc["serial_number_or_name"]),
+            fps=cc["fps"], width=cc["width"], height=cc["height"],
+            color_mode=ColorMode.BGR,  # OpenCV order, same as the webcam path
+        ))
+        self.cam.connect()
+
+    def read(self, flush: int = 2) -> np.ndarray:
+        for _ in range(flush):  # make sure the frame is fresh
+            self.cam.read()
+        return self.cam.read()
+
+    def release(self) -> None:
+        self.cam.disconnect()
+
+
+def open_camera(cc: dict):
+    kind = cc.get("type", "opencv")
+    if kind == "realsense":
+        return RealSenseCam(cc)
+    if kind == "opencv":
+        return OpenCVCam(cc)
+    raise ValueError(f"unknown camera type {kind!r} (use opencv or realsense)")
 
 
 def crop_eye(frame: np.ndarray, cc: dict) -> np.ndarray:
@@ -97,13 +143,9 @@ def crop_eye(frame: np.ndarray, cc: dict) -> np.ndarray:
     return frame[:, :half] if eye == "left" else frame[:, half:]
 
 
-def read_frame(cam: cv2.VideoCapture, cc: dict, flush: int = 3) -> np.ndarray:
-    for _ in range(flush):  # drop stale buffered frames
-        cam.read()
-    ok, frame = cam.read()
-    if not ok:
-        raise RuntimeError("camera read failed")
-    return crop_eye(frame, cc)
+def read_frame(cam, cc: dict, flush: int = 3) -> np.ndarray:
+    """One BGR frame, exactly as the models will see it."""
+    return cam.read(flush)
 
 
 def encode_jpeg(frame_bgr: np.ndarray, quality: int = 85) -> bytes:
