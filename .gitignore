@@ -5,3 +5,4 @@ __pycache__/
 assets/so101/
 calibration/*.json
 results/*.jsonl
+outputs/
