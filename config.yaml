@@ -14,7 +14,7 @@ camera:
   # --- opencv webcam settings (used when type: opencv)
   index: 2                           # find with: lerobot-find-cameras opencv (numbers can change when devices are replugged)
   # --- realsense (color stream only; depth not used; needs sudo on macOS)
-  serial_number_or_name: "SET_ME"    # find with: sudo lerobot-find-cameras realsense
+  serial_number_or_name: "042222070982"  # your D435 (from: sudo lerobot-find-cameras realsense)
   fps: 30
   stereo: none                       # side-by-side stereo: "left" or "right" eye; "none" for a normal camera
 
