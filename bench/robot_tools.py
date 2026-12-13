@@ -285,6 +285,7 @@ class RealRobot(RobotBase):
         self.grasp_R = np.array(calib["grasp_rotation"])  # gripper orientation when pointing down
         self.look = calib.get("look_joints")              # wrist camera: pose for every photo
         self.at_look = False
+        self.holding = False                              # gripper closed: carry gently
 
     # --- low level
     def joints(self) -> dict:
@@ -292,12 +293,20 @@ class RealRobot(RobotBase):
         return {k.removesuffix(".pos"): v for k, v in obs.items() if k.endswith(".pos")}
 
     def _send_smooth(self, target: dict) -> None:
-        """Move in small steps so a bad target can't make the arm jump."""
-        mc, rc = self.cfg["motion"], self.cfg["robot"]
+        """Move in small steps so a bad target can't make the arm jump.
+
+        Ease-in/ease-out (no sudden starts or stops), and half speed while the gripper
+        is closed: the gripper's grip is weak (torque-limited), so a held object slips
+        if the arm jerks.
+        """
+        rc = self.cfg["robot"]
         cur = self.joints()
-        steps = max(1, int(max(abs(target[k] - cur[k]) for k in target) / rc["max_step_deg"]))
+        dist = max(abs(target[k] - cur[k]) for k in target)
+        max_step = rc["max_step_deg"] / (2 if self.holding and "gripper" not in target else 1)
+        steps = max(1, int(1.5 * dist / max_step))  # smoothstep peaks at 1.5x the average speed
         for i in range(1, steps + 1):
-            a = i / steps
+            t = i / steps
+            a = t * t * (3 - 2 * t)
             self.robot.send_action({f"{k}.pos": cur[k] + a * (target[k] - cur[k]) for k in target})
             time.sleep(1 / rc["control_hz"])
         time.sleep(0.3)
@@ -336,6 +345,7 @@ class RealRobot(RobotBase):
 
     def set_gripper(self, value: float) -> None:
         self._send_smooth({"gripper": value})
+        self.holding = value < self.cfg["motion"]["gripper_open"] / 2
 
     def home(self) -> None:
         self._send_smooth(self.cfg["motion"]["home_joints_deg"])
