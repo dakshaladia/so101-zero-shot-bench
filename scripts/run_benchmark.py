@@ -27,6 +27,7 @@ def main():
     ap.add_argument("--model", required=True)
     ap.add_argument("--mock", action="store_true", help="fake scene, no hardware")
     ap.add_argument("--trials", type=int)
+    ap.add_argument("--start", type=int, default=1, help="first position number (to continue an earlier run)")
     a = ap.parse_args()
 
     cfg = load_config()
@@ -42,14 +43,14 @@ def main():
     from bench.recorder import Recorder
     rec = Recorder(None if a.mock else cfg.get("record"))
     try:
-        for i, cube in enumerate(pos["cube"][:n]):
+        for i, cube in enumerate(pos["cube"][a.start - 1:a.start - 1 + n], a.start - 1):
             if a.mock:
                 robot = MockRobot(cfg, cube=cube, bowl=pos["bowl"])
             else:
                 robot = real
                 robot.log = []
-                print(f"\nTrial {i+1}/{n}: put the object and bowl on their targets, then press Q")
-                guide(robot, cfg, cube, pos["bowl"], f"trial {i+1}/{n}:")
+                print(f"\nTrial {i+1}/{a.start - 1 + n}: put the object and bowl on their targets, then press Q")
+                guide(robot, cfg, cube, pos["bowl"], f"trial {i+1}/{a.start - 1 + n}:")
                 robot.home()
 
             rec.start(f"{a.model}_trial{i+1}")
