@@ -28,17 +28,19 @@ class ClaudeAgent:
                     system=SYSTEM_PROMPT,
                     tools=self.tools,
                     output_config={"effort": "medium"},
+                    thinking={"type": "adaptive", "display": "summarized"},  # readable reasoning summary for the log
                     messages=messages,
                 )
                 res.input_tokens += resp.usage.input_tokens
                 res.output_tokens += resp.usage.output_tokens
                 messages.append({"role": "assistant", "content": resp.content})
                 if resp.stop_reason != "tool_use":
+                    robot.say(" ".join(b.text for b in resp.content if b.type == "text"))
                     res.error = None if resp.stop_reason == "end_turn" else f"stop_reason={resp.stop_reason}"
                     break
 
-                robot.say(" ".join(getattr(b, "thinking", None) or b.text for b in resp.content
-                                  if b.type in ("thinking", "text") and (getattr(b, "thinking", None) or getattr(b, "text", None))))
+                robot.say(" ".join(b.thinking for b in resp.content if b.type == "thinking" and b.thinking), "model_thinks")
+                robot.say(" ".join(b.text for b in resp.content if b.type == "text"))
                 results, done = [], False
                 for b in resp.content:
                     if b.type != "tool_use":

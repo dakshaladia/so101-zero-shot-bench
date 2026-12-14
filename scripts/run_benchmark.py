@@ -53,6 +53,7 @@ def main():
                 guide(robot, cfg, cube, pos["bowl"], f"trial {i+1}/{a.start - 1 + n}:")
                 robot.home()
 
+            robot.trial_dir = ROOT / "outputs" / "trials" / f"{time.strftime('%Y%m%d-%H%M%S')}_{a.model}_trial{i+1}"
             rec.start(f"{a.model}_trial{i+1}")
             r = agent.run(robot, cfg["run"]["max_steps"])
             rec.stop()
@@ -68,6 +69,7 @@ def main():
                 "seconds": round(r.seconds, 1), "input_tokens": r.input_tokens,
                 "output_tokens": r.output_tokens, "error": r.error,
                 "tool_log": robot.log, "video": str(rec.path) if rec.cap else None,
+                "photos": str(robot.trial_dir) if robot.trial_dir.exists() else None,
                 "time": time.strftime("%Y-%m-%d %H:%M:%S"),
             }
             with open(out, "a") as f:

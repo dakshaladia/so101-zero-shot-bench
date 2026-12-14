@@ -14,6 +14,7 @@ from __future__ import annotations
 import json
 import time
 from dataclasses import dataclass, field
+from pathlib import Path
 
 import cv2
 import numpy as np
@@ -256,6 +257,7 @@ def encode_jpeg(frame_bgr: np.ndarray, quality: int = 85) -> bytes:
 class RobotBase:
     cfg: dict
     log: list = field(default_factory=list)
+    trial_dir: Path | None = None  # if set, every photo the model sees is saved here
 
     def call(self, name: str, args: dict) -> ToolResult:
         """Dispatch a model's tool call. Errors go back to the model as text."""
@@ -284,17 +286,28 @@ class RobotBase:
                 r = ToolResult(f"Error: unknown tool {name}")
         except Exception as e:  # report to the model, keep the trial going
             r = ToolResult(f"Error: {e}")
-        self.log.append({"tool": name, "args": args, "result": r.text, "sec": round(time.time() - t0, 3)})
+        entry = {"tool": name, "args": args, "result": r.text, "sec": round(time.time() - t0, 3)}
+        try:
+            entry["state"] = self.state()  # joint angles and gripper after the call
+        except Exception as e:
+            entry["state"] = f"unavailable: {e}"
+        if r.image_jpeg and self.trial_dir:
+            self.trial_dir.mkdir(parents=True, exist_ok=True)
+            img = self.trial_dir / f"{len(self.log):02d}_{name}.jpg"
+            img.write_bytes(r.image_jpeg)
+            entry["image"] = img.name
+        self.log.append(entry)
         print(f"  {name} {args} -> {r.text}", flush=True)
         return r
 
-    def say(self, text: str | None):
-        """Keep what the model wrote alongside its tool calls (not sent anywhere)."""
+    def say(self, text: str | None, kind: str = "model_says"):
+        """Keep what the model wrote (kind="model_says") or its reasoning summary (kind="model_thinks")."""
         if text and text.strip():
-            self.log.append({"model_says": text.strip()})
-            print(f"  model: {text.strip()}", flush=True)
+            self.log.append({kind: text.strip()})
+            print(f"  {kind.removeprefix('model_')}: {text.strip()}", flush=True)
 
     # implemented by subclasses
+    def state(self) -> dict: ...
     def get_image(self) -> bytes: ...
     def move_to(self, x: float, y: float, z_cm: float) -> None: ...
     def set_gripper(self, value: float) -> None: ...
@@ -360,6 +373,10 @@ class RealRobot(RobotBase):
             return a * x + b * y + c
         return self.table_z
 
+    def state(self) -> dict:
+        """Joint angles (deg) and gripper (0-100) as the motors report them."""
+        return {k: round(v, 1) for k, v in self.joints().items()}
+
     # --- tools
     def get_image(self) -> bytes:
         if self.look and not self.at_look:
@@ -412,6 +429,9 @@ class MockRobot(RobotBase):
         self.cube, self.bowl = list(cube), list(bowl)
         self.tip = [500.0, 100.0, 10.0]
         self.gripper_open, self.holding = True, False
+
+    def state(self) -> dict:
+        return {"tip": [round(v, 1) for v in self.tip], "gripper_open": self.gripper_open, "holding": self.holding}
 
     def get_image(self) -> bytes:
         w, h = 1280, 720

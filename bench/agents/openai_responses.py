@@ -27,13 +27,16 @@ class OpenAIResponsesAgent:
                 kw = {"model": self.model, "instructions": SYSTEM_PROMPT, "input": inp, "tools": self.tools}
                 if prev:  # the server keeps the conversation, including the model's reasoning
                     kw["previous_response_id"] = prev
+                kw["reasoning"] = {"summary": "auto"}  # readable reasoning summary for the log
                 if self.effort:
-                    kw["reasoning"] = {"effort": self.effort}
+                    kw["reasoning"]["effort"] = self.effort
                 resp = self.client.responses.create(**kw)
                 prev = resp.id
                 if resp.usage:
                     res.input_tokens += resp.usage.input_tokens
                     res.output_tokens += resp.usage.output_tokens
+                robot.say(" ".join(s.text for o in resp.output if o.type == "reasoning"
+                                   for s in (o.summary or [])), "model_thinks")
                 robot.say(resp.output_text)
                 calls = [o for o in resp.output if o.type == "function_call"]
                 if not calls:
