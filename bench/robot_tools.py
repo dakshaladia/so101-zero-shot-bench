@@ -285,7 +285,14 @@ class RobotBase:
         except Exception as e:  # report to the model, keep the trial going
             r = ToolResult(f"Error: {e}")
         self.log.append({"tool": name, "args": args, "result": r.text, "sec": round(time.time() - t0, 3)})
+        print(f"  {name} {args} -> {r.text}", flush=True)
         return r
+
+    def say(self, text: str | None):
+        """Keep what the model wrote alongside its tool calls (not sent anywhere)."""
+        if text and text.strip():
+            self.log.append({"model_says": text.strip()})
+            print(f"  model: {text.strip()}", flush=True)
 
     # implemented by subclasses
     def get_image(self) -> bytes: ...

@@ -34,6 +34,7 @@ class OpenAIResponsesAgent:
                 if resp.usage:
                     res.input_tokens += resp.usage.input_tokens
                     res.output_tokens += resp.usage.output_tokens
+                robot.say(resp.output_text)
                 calls = [o for o in resp.output if o.type == "function_call"]
                 if not calls:
                     break

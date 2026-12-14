@@ -34,6 +34,7 @@ class GeminiAgent:
                     res.input_tokens += resp.usage_metadata.prompt_token_count or 0
                     res.output_tokens += resp.usage_metadata.candidates_token_count or 0
                 contents.append(resp.candidates[0].content)
+                robot.say(" ".join(pt.text for pt in (resp.candidates[0].content.parts or []) if pt.text and not pt.thought))
                 calls = resp.function_calls or []
                 if not calls:
                     break

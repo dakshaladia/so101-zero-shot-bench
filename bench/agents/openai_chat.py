@@ -34,6 +34,7 @@ class OpenAIChatAgent:
                     res.output_tokens += resp.usage.completion_tokens
                 msg = resp.choices[0].message
                 messages.append(msg.model_dump(exclude_none=True))
+                robot.say(msg.content if isinstance(msg.content, str) else None)
                 if not msg.tool_calls:
                     break
 

@@ -37,6 +37,8 @@ class ClaudeAgent:
                     res.error = None if resp.stop_reason == "end_turn" else f"stop_reason={resp.stop_reason}"
                     break
 
+                robot.say(" ".join(getattr(b, "thinking", None) or b.text for b in resp.content
+                                  if b.type in ("thinking", "text") and (getattr(b, "thinking", None) or getattr(b, "text", None))))
                 results, done = [], False
                 for b in resp.content:
                     if b.type != "tool_use":
