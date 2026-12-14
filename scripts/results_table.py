@@ -1,10 +1,14 @@
 """Print the results table (markdown) from results/<model>.jsonl. Mock runs are skipped.
 
-    python scripts/results_table.py
+    python3 scripts/results_table.py
+
+Cost = tokens x the `price` in config.yaml. Trials with no token counts (stopped by hand) are left out.
 """
 
 import json
 from pathlib import Path
+
+import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -18,14 +22,22 @@ def fmt(x, nd=0):
     return "-" if x is None else f"{x:.{nd}f}"
 
 
+def cost(r, price):
+    """USD for one trial from its token counts; None if unknown."""
+    if not price or r["input_tokens"] is None:
+        return None
+    return (r["input_tokens"] * price[0] + r["output_tokens"] * price[1]) / 1e6
+
+
 def main():
+    prices = {m: c.get("price") for m, c in yaml.safe_load((ROOT / "config.yaml").open())["models"].items()}
     runs = {}
     for f in sorted((ROOT / "results").glob("*.jsonl")):
         if not f.stem.endswith("-mock"):
             runs[f.stem] = [json.loads(l) for l in f.open() if l.strip()]
 
-    print("| Model | Success | Avg tool calls | Avg time (s) | Avg tokens in / out | Self-report right |")
-    print("|---|---|---|---|---|---|")
+    print("| Model | Success | Avg tool calls | Avg time (s) | Avg tokens in / out | Avg cost / trial | Total cost | Self-report right |")
+    print("|---|---|---|---|---|---|---|---|")
     for m, rows in runs.items():
         ok = sum(r["success"] for r in rows)
         reported = [r for r in rows if r["reported_success"] is not None]
@@ -33,6 +45,8 @@ def main():
         print(f"| {m} | {ok}/{len(rows)} | {fmt(avg(r['tool_calls'] for r in rows), 1)} "
               f"| {fmt(avg(r['seconds'] for r in rows))} "
               f"| {fmt(avg(r['input_tokens'] for r in rows))} / {fmt(avg(r['output_tokens'] for r in rows))} "
+              f"| ${fmt(avg(cost(r, prices.get(m)) for r in rows), 3)} "
+              f"| ${sum(c for r in rows if (c := cost(r, prices.get(m))) is not None):.2f} "
               f"| {right}/{len(reported)} |")
 
     models = list(runs)
@@ -48,7 +62,8 @@ def main():
                 continue
             calls = r["tool_calls"] if r["tool_calls"] is not None else "?"
             mark = "success" if r["success"] else ("fail, out of steps" if calls == 25 else "fail")
-            cells.append(f"{mark} ({calls} calls)")
+            c = cost(r, prices.get(m))
+            cells.append(f"{mark} ({calls} calls{', $' + format(c, '.3f') if c is not None else ''})")
         print(f"| {i + 1} | {pos} | " + " | ".join(cells) + " |")
 
 

@@ -43,13 +43,15 @@ run:
   positions_file: positions.yaml
 
 # The same task, prompt and tools go to every model.
-models:
+models:                              # price = USD per 1M tokens [input, output], standard API rates (Dec 2026)
   claude-opus-5-5:
     provider: anthropic
     model_id: claude-opus-5-5
+    price: [4, 20]
   gpt-6.3-astra:
     provider: openai
     model_id: gpt-6.3-astra
+    price: [8, 40]
   # Skipped for now. To add back: uncomment and verify the ID at ai.google.dev/gemini-api/docs/models
   # gemini-4-neon:
   #   provider: gemini
