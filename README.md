@@ -2,10 +2,12 @@
 
 One simple task, five frontier models, no training data.
 
-**Task:** pick up the small silver cylinder and put it in the silver bowl.
+**Task:** pick up the blue sponge and put it in the silver bowl.
 
-Objects: a small metal cylinder (about 4 cm wide, 5 cm tall) standing upright, and a small steel bowl.
-A cylinder looks the same from every angle, which matters because the tools can't rotate the wrist.
+Objects: half a blue kitchen sponge (about 7 x 5 cm, 2.5 cm thick) and a small steel bowl. Place the
+sponge with its short side across the jaws (the tools can't rotate the wrist); being soft, it forgives
+a grasp that is a little off-center. (Earlier tries with a sticky-note pad and a shiny metal cylinder
+slipped out of the plastic jaws.)
 
 Each model sees the table through the wrist camera and controls the arm only through the same 6 tools.
 The camera rides on the gripper, so `get_image()` first moves the arm to a fixed look pose: every photo

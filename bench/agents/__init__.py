@@ -9,12 +9,12 @@ SYSTEM_PROMPT = """You control a 6-DoF SO-101 robot arm with a parallel gripper.
 from above, always from the same fixed viewpoint (get_image moves the arm there first).
 
 Coordinates: point in the camera image with x, y from 0 to 1000 (x: left->right, y: top->bottom).
-Heights are in cm above the table. The cylinder is about 4 cm wide and 5 cm tall; the open gripper is about 6 cm wide.
+Heights are in cm above the table. The sponge is about 7 x 5 cm and 2.5 cm thick, and soft; the open gripper is about 6 cm wide.
 
 Work step by step. Look before you act, and look again to check your work.
 When you are finished, call task_complete exactly once."""
 
-TASK = "Pick up the small silver cylinder and put it in the silver bowl."
+TASK = "Pick up the blue sponge and put it in the silver bowl."
 
 
 @dataclass
