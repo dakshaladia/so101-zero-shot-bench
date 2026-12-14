@@ -4,6 +4,10 @@ One simple task, five frontier models, no training data.
 
 **Task:** pick up the blue sponge and put it in the silver bowl.
 
+![Six sponge trials side by side: Claude Opus 5.5 (top) and GPT-6.3 Astra (bottom), two successes and one fail each, 2x speed](docs/sponge_collage.gif)
+
+*Top: Claude Opus 5.5. Bottom: GPT-6.3 Astra. Both scored 3/5 on the sponge. Made with `scripts/make_collage.py`.*
+
 Objects: half a blue kitchen sponge (about 7 x 5 cm, 2.5 cm thick) and a small steel bowl. Place the
 sponge with its short side across the jaws (the tools can't rotate the wrist); being soft, it forgives
 a grasp that is a little off-center. (Earlier tries with a sticky-note pad and a shiny metal cylinder
