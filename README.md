@@ -88,5 +88,6 @@ Check the camera alone with `scripts/test_realsense.py`.
 bench/robot_tools.py   tools, real SO-101 driver, mock scene
 bench/agents/          one adapter per API (Claude, OpenAI-style, Gemini)
 scripts/               calibrate, scripted test, benchmark, summary
-results/               one JSONL per model (not committed)
+results/               current version's runs, one JSONL per model (not committed)
+results/v1/            frozen v1 runs: sponge/ and cylinder/ (git tag v1)
 ```

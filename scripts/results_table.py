@@ -1,11 +1,13 @@
 """Print the results table (markdown) from results/<model>.jsonl. Mock runs are skipped.
 
-    python3 scripts/results_table.py
+    python3 scripts/results_table.py                     # results/ (the current version's runs)
+    python3 scripts/results_table.py results/v1/sponge   # a frozen version
 
 Cost = tokens x the `price` in config.yaml. Trials with no token counts (stopped by hand) are left out.
 """
 
 import json
+import sys
 from pathlib import Path
 
 import yaml
@@ -31,10 +33,14 @@ def cost(r, price):
 
 def main():
     prices = {m: c.get("price") for m, c in yaml.safe_load((ROOT / "config.yaml").open())["models"].items()}
+    folder = Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / "results"
     runs = {}
-    for f in sorted((ROOT / "results").glob("*.jsonl")):
-        if not f.stem.endswith("-mock"):
+    for f in sorted(folder.glob("*.jsonl")):
+        if not f.stem.endswith("-mock") and f.stem in prices:
             runs[f.stem] = [json.loads(l) for l in f.open() if l.strip()]
+    if not runs:
+        print(f"No model results in {folder}")
+        return
 
     print("| Model | Success | Avg tool calls | Avg time (s) | Avg tokens in / out | Avg cost / trial | Total cost | Self-report right |")
     print("|---|---|---|---|---|---|---|---|")
