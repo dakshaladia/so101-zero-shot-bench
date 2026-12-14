@@ -34,7 +34,10 @@ def make_agent(model_cfg: dict):
     if p == "anthropic":
         from .claude import ClaudeAgent
         return ClaudeAgent(model_cfg)
-    if p in ("openai", "openai_compatible"):
+    if p == "openai":  # Responses API: OpenAI reasoning models only take tools there
+        from .openai_responses import OpenAIResponsesAgent
+        return OpenAIResponsesAgent(model_cfg)
+    if p == "openai_compatible":
         from .openai_chat import OpenAIChatAgent
         return OpenAIChatAgent(model_cfg)
     if p == "gemini":
